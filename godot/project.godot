@@ -1,0 +1,25 @@
+config_version=5
+[application]
+config/name="星途製作人 STARMAKER"
+config/version="0.8.5"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="StarmakerStudio"
+config/features=PackedStringArray("4.4", "GL Compatibility")
+run/main_scene="res://scenes/main.tscn"
+config/icon="res://art/icon.svg"
+boot_splash/bg_color=Color(0.066, 0.06, 0.13, 1)
+boot_splash/show_image=false
+run/max_fps=60
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.056, 0.059, 0.115, 1)
+[audio]
+driver/enable_input=false

@@ -1,0 +1,2599 @@
+extends Control
+
+const Talent=preload("res://scripts/talent.gd")
+const Scout=preload("res://scripts/scouting.gd")
+const Model=preload("res://scripts/studio.gd")
+const Jobs=preload("res://scripts/career_jobs.gd")
+const Prod=preload("res://scripts/production.gd")
+const Schedule=preload("res://scripts/schedule.gd")
+const Awards=preload("res://scripts/awards.gd")
+const Showbiz=preload("res://scripts/showbiz.gd")
+const Catalog=preload("res://scripts/project_catalog.gd")
+const CeremonyFX=preload("res://scripts/ceremony_fx.gd")
+const STAGES=[preload("res://art/ceremony_0.png"),preload("res://art/ceremony_1.png"),preload("res://art/ceremony_2.png"),preload("res://art/ceremony_3.png"),preload("res://art/ceremony_4.png"),preload("res://art/ceremony_5.png"),preload("res://art/ceremony_6.png"),preload("res://art/ceremony_7.png"),preload("res://art/ceremony_8.png"),preload("res://art/ceremony_9.png"),preload("res://art/ceremony_10.png"),preload("res://art/ceremony_11.png")]
+const VENUE_ART=[preload("res://art/venue0.png"),preload("res://art/venue1.png"),preload("res://art/venue2.png"),preload("res://art/venue3.png")]
+const Puppet=preload("res://scripts/puppet.gd")
+const FX=preload("res://scripts/effects.gd")
+const F=preload("res://fonts/StageTC.otf")
+const BG=preload("res://art/agency.png")
+const HOME_BG=preload("res://art/headquarters.png")
+const EMBLEM=preload("res://art/icon.svg")
+const LOGO=preload("res://art/starmaker_logo.png")
+const EXTRA_FACES=[preload("res://art/faces4.png"),preload("res://art/faces5.png")]
+const FACES=[preload("res://art/faces0.png"),preload("res://art/faces1.png"),preload("res://art/faces2.png"),preload("res://art/faces3.png")]
+const TV_ART=preload("res://art/banner2.png")
+const FOUNDER_ART=[preload("res://art/banner0.png"),preload("res://art/banner1.png")]
+const STARS=[preload("res://art/singer.png"),preload("res://art/actor.png"),preload("res://art/host.png")]
+const POP=preload("res://audio/stage.ogg")
+const AMBIENT=preload("res://audio/studio.ogg")
+const CLICK=preload("res://audio/click.wav")
+const SUCCESS=preload("res://audio/success.wav")
+const P=Color("251f3c")
+const Q=Color("332a4c")
+const DEEP=Color("18152e")
+const LINE=Color("493d66")
+const GOLD=Color("ffda95")
+const ROSE=Color("ff9fa9")
+const TEXT=Color("fff8f1")
+const MUTED=Color("c6bad7")
+const VIOLET=Color("bcafff")
+const MINT=Color("8be8d1")
+const INK=Color("361e39")
+const CENTER=HORIZONTAL_ALIGNMENT_CENTER
+const RIGHT=HORIZONTAL_ALIGNMENT_RIGHT
+const LEFT=HORIZONTAL_ALIGNMENT_LEFT
+const PAGES=["經紀公司","藝人市場","旗下藝人","培訓通告","設施建設","公司日誌","自訂藝人","企劃中心","工作現場","國際獎季"]
+const ICONS=[
+"M3 20h18M5 20V6l7-3 7 3v14M9 9h1m4 0h1M9 13h1m4 0h1m-4 7v-3h2v3",
+"M18 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 5 6M8 10h6m-3-3v6",
+"M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0m-12 12v-2a8 5 0 0 1 16 0v2M18 5c4 1 4 6 0 7m2 3q3 2 2 5",
+"M3 7l17-4 1 4-17 4zM4 11h17v10H4zM7 6l3 3m2-4 3 3m1-4 3 3M8 15h5m-5 3h8",
+"M4 18l10-10m-8 13-3-3m3 3 10-10M10 5l3-3 8 8-3 3zM13 21h8",
+"M4 3h16v18H4zm4 14v-4m4 4V7m4 10v-7",
+"M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4zM18 2v4m-2-2h4",
+"M5 4h12l3 4v12H4V4h1m3 0v6h8V4M8 20v-6h8v6",
+"M6 17a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0V6l13-3v12a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0M6 10l13-3",
+"M13 2L5 14h6l-1 8 9-13h-7z",
+"M12 21C0 14 0 5 7 4c2.8-.4 4.2 1 5 3 1-2 2-3.4 5-3 7 1 7 10-5 17z",
+"M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z",
+"M2 5h20v14H2zM6 9h1m10 6h1M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+"M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18m0 4v5l4 2",
+"M4 12h16M12 4l8 8-8 8",
+"M4 4l16 16M4 20L20 4",
+"M18 3L6 15m0-8v8h8m-10 4h16",
+"M4 6h16M4 12h16M4 18h16"
+]
+var model=Model.new()
+var S:Dictionary:
+    get:return model.s
+var ui
+var page=0
+var sel="S01"
+var focus_id=""
+var overlay=""
+var kind_filter=0
+var job_filter=-1
+var region_filter=-1
+var filter_text=""
+var offset=0
+var roster_page=0
+var scout_agent=0
+var scout_place=0
+var scout_role=-1
+var bank_page=0
+var profile_from_bank=false
+var hire_rank=1
+var hire_role=-1
+var offer_premium=0
+var rename_name=""
+var rename_stage=""
+var rename_age=""
+var rename_specialty=""
+var rename_bio=""
+var career_id=0
+var career_page=0
+var detail_tier=0
+var activity_page=0
+var banner_index=0
+var room_focus=0
+var draft={}
+var result={}
+var handoff={}
+var picker
+var dialog
+var js_cb
+var msg_label
+var last_msg=0
+var music=AudioStreamPlayer.new()
+var sound=AudioStreamPlayer.new()
+var icon_cache={}
+var bold
+var titlefont
+var search_input
+var cards
+var qa_mode=false
+var map_page=0
+var target_index=0
+var busy=false
+var log_page=0
+var exp_tab=0
+var exp_page=0
+var exp_group=-1
+var exp_members=[]
+var exp_name=""
+var exp_trainee_page=0
+var exp_shop_cat_id=0
+var exp_shop_page=0
+var exp_target_id=""
+var exp_result={}
+var watch_id=-1
+var auto_watch=false
+var auto_elapsed=0.0
+var preview_venue=0
+var site_page=0
+var award_tab=0
+var award_list_page=0
+var achievement_page=0
+var ceremony_index=0
+var ceremony_return=""
+var ceremony_person=""
+var project_index=0
+var award_index=0
+var award_page=0
+var award_history=false
+var flow=""
+var founder_form={"name":"林星澄","company":"星途經紀公司","gender":0,"role":2,"mode":"custom","stats":[40,40,40,40,40,40,40,40],"portrait":99}
+var lineup_return=false
+
+func _ready():
+    theme=Theme.new()
+    theme.default_font=F
+    theme.default_font_size=20
+    bold=FontVariation.new()
+    bold.base_font=F
+    bold.variation_embolden=.54
+    titlefont=FontVariation.new()
+    titlefont.base_font=F
+    titlefont.variation_embolden=.84
+    titlefont.spacing_glyph=2
+    add_child(music)
+    add_child(sound)
+    music.volume_db=-12
+    sound.volume_db=-6
+    qa_mode=has_method("test_views") and OS.get_cmdline_user_args().has("--studio-check")
+    if not OS.has_feature("web"): get_tree().auto_accept_quit=false
+    if not qa_mode:model.resume()
+    if not qa_mode and S.founder.id=="":flow="intro"
+    sel=model.own()[0].id
+    set_music()
+    render()
+    if model.storage_note!="":toast(model.storage_note)
+    if qa_mode: call_deferred("test_views")
+
+func _process(delta):
+    if not auto_watch:return
+    if page!=8 or overlay!="" or not S.meta.pending.is_empty() or S.clock.active.is_empty():
+        auto_watch=false
+        return
+    auto_elapsed+=delta
+    if auto_elapsed>=3.0:
+        auto_elapsed=0
+        next_shift()
+        if not S.meta.pending.is_empty() or S.clock.active.is_empty():auto_watch=false
+
+func toggle_auto():
+    auto_watch=not auto_watch
+    auto_elapsed=0
+    render()
+
+func set_music():
+    if not S.sound:
+        music.stop()
+        return
+    var stream=POP if overlay=="show" else AMBIENT
+    if music.stream!=stream or (stream==AMBIENT and not music.playing):
+        music.stream=stream
+        music.play()
+
+func beep(c=CLICK):
+    if S.sound:
+        sound.stream=c
+        sound.play()
+
+func put(parent,c,x,y,w,h):
+    parent.add_child(c)
+    c.position=Vector2(x,y)
+    c.size=Vector2(w,h)
+    return c
+
+func style(bg,radius,border=Color.TRANSPARENT,bd=1):
+    var st=StyleBoxFlat.new()
+    st.bg_color=bg
+    st.set_corner_radius_all(radius)
+    st.corner_detail=12
+    if border.a>0:
+        st.border_color=border
+        st.set_border_width_all(bd)
+    return st
+
+func box(parent,x,y,w,h,col=P,rad=19,edge=Color.TRANSPARENT):
+    var p=Panel.new()
+    p.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    p.add_theme_stylebox_override("panel",style(col,rad,edge))
+    return put(parent,p,x,y,w,h)
+
+func txt(parent,word,x,y,w,h,fs=20,col=TEXT,heavy=false,align=LEFT,wrap=false):
+    var l=Label.new()
+    l.text=str(word)
+    l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    l.horizontal_alignment=align
+    l.add_theme_color_override("font_color",col)
+    l.add_theme_font_size_override("font_size",fs)
+    if heavy:l.add_theme_font_override("font",bold)
+    l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    if wrap:
+        var s=""
+        var line=""
+        for ch in str(word):
+            if ch=="\n" or F.get_string_size(line+ch,LEFT,-1,fs).x>w-5:
+                s+=line+"\n"
+                line=""
+                if ch=="\n":continue
+            line+=ch
+        l.text=s+line
+        l.clip_text=true
+        l.add_theme_constant_override("line_spacing",2)
+    else:
+        l.clip_text=true
+        l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+    return put(parent,l,x,y,w,h)
+
+func icon(i,c):
+    var key=str(i)+c.to_html()
+    if icon_cache.has(key):return icon_cache[key]
+    var svg='<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24"><path fill="none" stroke="#'+c.to_html(false)+'" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" d="'+ICONS[i]+'"/></svg>'
+    var im=Image.new()
+    im.load_svg_from_string(svg)
+    icon_cache[key]=ImageTexture.create_from_image(im)
+    return icon_cache[key]
+
+func image_at(parent,tex,x,y,w,h):
+    var c=TextureRect.new()
+    c.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    c.texture=tex
+    c.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    return put(parent,c,x,y,w,h)
+
+func btn(parent,word,x,y,w,h,action,color=Q,fg=TEXT,fs=20,ic=-1):
+    var c=Button.new()
+    c.text=word
+    c.clip_text=true
+    var invisible=color.a==0
+    var edge=LINE if color==Q or color==P else Color.TRANSPARENT
+    var radius=mini(int(h*.40),15)
+    c.add_theme_stylebox_override("normal",style(color,radius,edge))
+    c.add_theme_stylebox_override("hover",style(color.lightened(.12) if not invisible else Color("ffffff0b"),radius,Color("ffdfbcbc")))
+    c.add_theme_stylebox_override("pressed",style(color.darkened(.08),radius,GOLD))
+    c.add_theme_stylebox_override("focus",style(Color.TRANSPARENT,radius,GOLD,2))
+    c.add_theme_stylebox_override("disabled",style(Color("383047"),radius))
+    for k in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:c.add_theme_color_override(k,fg)
+    c.add_theme_color_override("font_disabled_color",Color("a89db9"))
+    c.add_theme_font_override("font",bold)
+    c.add_theme_font_size_override("font_size",fs)
+    if ic>=0:
+        c.icon=icon(ic,fg)
+        c.expand_icon=true
+        c.icon_alignment=CENTER if word=="" else LEFT
+        c.add_theme_constant_override("icon_max_width",24)
+        c.add_theme_constant_override("h_separation",9)
+        if word!="":
+            for st in ["normal","hover","pressed","disabled"]:
+                c.get_theme_stylebox(st).content_margin_left=16
+    c.disabled=not action.is_valid()
+    c.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if not c.disabled else Control.CURSOR_ARROW
+    c.pressed.connect(func(): beep();action.call())
+    return put(parent,c,x,y,w,h)
+
+func chip(p,word,x,y,w,col=GOLD,fill=Q,fs=16,h=32):
+    box(p,x,y,w,h,fill,h/2)
+    return txt(p,word,x,y-1,w,h,fs,col,true,CENTER)
+
+func bar(p,x,y,w,f,col=ROSE,h=7):
+    box(p,x,y,w,h,Color("544564"),h/2)
+    if f>0: box(p,x,y,maxf(h,w*clampf(f,0,1)),h,col,h/2)
+
+func number(n):
+    var s=str(absi(int(n)))
+    var out=""
+    for i in s.length():
+        if i>0 and (s.length()-i)%3==0:out+=","
+        out+=s[i]
+    return ("−" if n<0 else "")+out
+
+func cash(n):
+    return ("−$" if n<0 else "$")+number(abs(n))
+
+func face(id):
+    if id>=102 and id<150:
+        var extra=AtlasTexture.new()
+        extra.atlas=EXTRA_FACES[(id-102)/24]
+        var k=(id-102)%24
+        extra.region=Rect2((k%6)*256+3,(k/6)*256+3,250,250)
+        extra.filter_clip=true
+        return extra
+    if id==101:return TV_ART
+    if id>=99:return FOUNDER_ART[clampi(id-99,0,1)]
+    if id>=96:return STARS[id-96]
+    var a=AtlasTexture.new()
+    a.atlas=FACES[id/24]
+    a.region=Rect2((id%6)*256+3,((id%24)/6)*256+3,250,250)
+    a.filter_clip=true
+    return a
+
+func doll(p,a,x,y,w,anim="idle",action=Callable(),caption="",walk=0.0):
+    var c=Puppet.new()
+    c.a=a
+    c.mode=anim
+    c.route=walk
+    c.anchor=x
+    c.base_y=y
+    c.t=(a.face%7)*.83+1.1
+    c.rate=1+(a.face%5-2)*.06
+    c.letter=caption
+    c.textfont=bold
+    c.callback=action
+    if action.is_valid(): c.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    else: c.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    return put(p,c,x,y,w,w*1.30)
+
+func toast(word):
+    if is_instance_valid(msg_label): msg_label.queue_free()
+    msg_label=box(self,315,737,970,58,Color("120f24fa"),20,GOLD)
+    txt(msg_label,word,15,0,940,58,21,GOLD,true,CENTER)
+    last_msg+=1
+    var current=last_msg
+    get_tree().create_timer(2.6).timeout.connect(func():
+        if current==last_msg and is_instance_valid(msg_label):msg_label.queue_free())
+
+func save_now():
+    if not qa_mode and not model.store():toast("自動儲存失敗，請從上方儲存選單匯出備份")
+
+func goto(i):
+    page=i
+    profile_from_bank=false
+    if i!=8:auto_watch=false
+    overlay=""
+    if i==6: draft=model.new_draft()
+    if i==1: offset=0
+    if i==2: roster_page=0
+    if i==3:
+        career_id=model.person(sel).role
+        career_page=0
+    if i==5:log_page=0
+    if i==7:exp_page=0
+    if i==8 and Schedule.by_id(model,-1).is_empty():
+        if not S.clock.active.is_empty():watch_id=S.clock.active[0].id
+    render()
+
+func redraw_later():
+    call_deferred("render")
+func render():
+    if not S.meta.pending.is_empty():overlay="event"
+    if is_instance_valid(ui):
+        remove_child(ui)
+        ui.queue_free()
+    if is_instance_valid(msg_label):
+        msg_label.queue_free()
+        msg_label=null
+    ui=put(self,Control.new(),0,0,1600,900)
+    var effects=FX.new()
+    effects.kind=-2
+    put(ui,effects,0,0,1600,900)
+    set_music()
+    if flow!="":
+        if flow=="intro":intro_screen()
+        elif flow=="founder":founder_screen()
+        elif flow=="lineup":lineup_screen()
+        elif flow=="portraits":founder_portraits()
+        return
+    header()
+    if overlay=="profile":profile()
+    elif overlay=="show":show_result()
+    elif overlay=="looks":looks()
+    elif overlay=="group_show":exp_group_show()
+    elif overlay=="scout":scout_center()
+    elif overlay=="bank":talent_bank()
+    elif overlay=="ceremony":ceremony_view()
+    else:
+        match page:
+            0:home()
+            1:market()
+            2:roster()
+            3:activities()
+            4:buildings()
+            5:journal()
+            6:creator()
+            7:exp_center()
+            8:work_sites()
+            9:award_center()
+    footer()
+    if overlay in ["save","reset","sign","guide","import","advance","construct","event","disband"]: modal()
+    if overlay=="job_detail":job_details()
+    if overlay=="rename":rename_dialog()
+    if overlay=="breakthrough":breakthrough_dialog()
+
+func header():
+    box(ui,0,0,1600,96,Color("211a37"),0)
+    box(ui,0,94,1600,2,LINE,0)
+    image_at(ui,EMBLEM,21,12,68,68)
+    var l=txt(ui,"星途製作人",99,8,202,45,31,GOLD,true)
+    l.add_theme_font_override("font",titlefont)
+    l=txt(ui,"S T A R M A K E R",101,51,210,24,15,MUTED,true)
+    var day=S.day-1
+    var info=[["營運日期","第%d天 · %s"%[S.day,Schedule.SHIFTS[S.clock.tick%3]],13,VIOLET,306,223],["公司資金",cash(S.funds),12,GOLD,529,264],["累積粉絲",number(model.total_fans()),10,ROSE,793,209],["公司聲望",str(S.rep),11,MINT,1002,150]]
+    for d in info:
+        box(ui,d[4],23,1,46,LINE,0)
+        image_at(ui,icon(d[2],d[3]),d[4]+21,30,31,31)
+        txt(ui,d[0],d[4]+65,13,d[5]-70,25,16,MUTED)
+        txt(ui,d[1],d[4]+65,37,d[5]-69,39,(18 if S.day>99 else 21) if d[2]==13 else 24,TEXT if S.funds>=0 or d[2]!=12 else ROSE,true)
+    btn(ui,"",1170,22,50,50,toggle_sound,Q,GOLD if S.sound else MUTED,18,8).tooltip_text="關閉音樂與音效" if S.sound else "開啟音樂與音效"
+    if not S.sound:txt(ui,"×",1201,42,25,22,20,ROSE,true)
+    btn(ui,"",1230,22,50,50,open_popup.bind("save"),Q,TEXT,19,7).tooltip_text="存讀檔與設定"
+    btn(ui,"?",1290,22,50,50,open_popup.bind("guide"),Q,TEXT,24)
+    var next_btn=btn(ui,"下一時段 ▶",1356,19,173,56,next_shift,GOLD,INK,21)
+    var week_btn=btn(ui,"»",1534,19,43,56,open_popup.bind("advance"),Q,GOLD,27)
+    week_btn.tooltip_text="推進至下一天"
+    if page==6 or overlay in ["show","group_show","event","ceremony"]:
+        next_btn.disabled=true
+        week_btn.disabled=true
+
+func footer():
+    box(ui,0,805,1600,95,Color("211a37"),0)
+    box(ui,0,805,1600,1,LINE,0)
+    for i in 10:
+        var x=12+i*158
+        var on=(i==page)
+        var c=GOLD if on else (ROSE if i>=6 else MUTED)
+        if on:
+            box(ui,x+2,819,154,65,Color("493657"),17,Color("856070"))
+            box(ui,x+47,805,62,4,GOLD,2)
+        image_at(ui,icon(11 if i==9 else 3 if i==8 else 6 if i==7 else i,c),x+9,838,24,24)
+        txt(ui,PAGES[i],x+37,821,116,59,18,c,true)
+        btn(ui,"",x+2,819,154,65,goto.bind(i),Color.TRANSPARENT)
+
+func toggle_sound():
+    S.sound=not S.sound
+    save_now()
+    render()
+func open_popup(code):
+    handoff["return"]=overlay
+    if code=="sign":offer_premium=0
+    overlay=code
+    if code in ["save","advance","guide","construct","sign","reset","import"]:
+        modal()
+    else: render()
+func close_popup():
+    overlay=handoff.get("return","")
+    render()
+func next_day(n=1):
+    var old=S.funds
+    var r=model.advance(n)
+    if overlay=="show":overlay=""
+    render()
+    toast(r.msg+("  ·  資金變動 "+cash(S.funds-old) if old!=S.funds else ""))
+    save_now()
+
+# Opening and founder selection
+func reset_founder_form():
+    founder_form={"name":"林星澄","company":"星途經紀公司","gender":0,"role":2,"mode":"custom","stats":[40,40,40,40,40,40,40,40],"portrait":99}
+
+func opening_bg():
+    image_at(ui,HOME_BG,0,0,1600,900)
+    box(ui,0,0,1600,900,Color("181329df"),0)
+
+func intro_screen():
+    opening_bg()
+    var p=box(ui,310,130,980,640,Color("251d3af4"),30,Color("b68c67"))
+    image_at(p,EMBLEM,40,35,72,72)
+    txt(p,"星途製作人  /  STARMAKER",132,37,792,68,28,GOLD,true)
+    txt(p,"新的舞台，即將揭幕",40,115,900,65,42,TEXT,true)
+    txt(p,"早已在演藝圈闖出名號的你，決定帶著多年累積的舞台經驗與人脈，創立自己的經紀公司。從今天起，你將同時站上舞台，也帶領新一代明星走向星途。",42,187,894,105,23,MUTED,false,LEFT,true)
+    txt(p,"創辦人姓名",43,304,215,48,21,TEXT,true)
+    input(p,founder_form.name,"輸入姓名",266,300,650,55,founder_text.bind("name"))
+    txt(p,"公司名稱",43,382,215,48,21,TEXT,true)
+    input(p,founder_form.company,"輸入經紀公司名稱",266,378,650,55,founder_text.bind("company"))
+    txt(p,"下一步選擇創建老闆角色，或使用職涯預設。",43,466,870,52,20,MINT)
+    btn(p,"選擇老闆角色   ›",43,540,874,69,intro_next,GOLD,INK,24)
+
+func founder_text(value,key):
+    founder_form[key]=value
+
+func intro_next():
+    if founder_form.name.strip_edges().length()<2 or founder_form.company.strip_edges().length()<2:
+        toast("姓名與公司名稱至少需要 2 個字")
+        return
+    flow="founder"
+    render()
+
+func founder_screen():
+    opening_bg()
+    var p=box(ui,25,35,1550,827,Color("251d3af5"),25,LINE)
+    txt(p,"創辦人形象設定",28,15,690,65,35,GOLD,true)
+    txt(p,"自創角色每項起始 40，總配點 320。預設角色擁有較高的主職能力。",28,78,1450,46,21,MUTED)
+    poster(p,{"face":founder_form.portrait},30,137,333,500)
+    txt(p,founder_form.name,33,643,370,48,29,TEXT,true,CENTER)
+    btn(p,"女",31,700,113,52,founder_gender.bind(0),GOLD if founder_form.gender==0 else Q,INK if founder_form.gender==0 else TEXT)
+    btn(p,"男",151,700,113,52,founder_gender.bind(1),GOLD if founder_form.gender==1 else Q,INK if founder_form.gender==1 else TEXT)
+    btn(p,"選形象",271,700,133,52,open_founder_portraits,Q,GOLD)
+    var q=box(p,425,137,1086,615,P,20,LINE)
+    for i in 2:
+        btn(q,["自創角色","職涯預設"][i],18+i*261,15,245,53,founder_mode.bind(["custom","preset"][i]),GOLD if founder_form.mode==["custom","preset"][i] else Q,INK if founder_form.mode==["custom","preset"][i] else TEXT)
+    txt(q,"主職",19,79,83,49,20,MUTED,true)
+    for i in 4:
+        btn(q,Model.ROLES[i],102+i*240,78,226,50,founder_role.bind(i),GOLD if founder_form.role==i else Q,INK if founder_form.role==i else TEXT,20)
+    var custom=founder_form.mode=="custom"
+    var remain=320-founder_form.stats.reduce(func(a,b):return a+b,0)
+    txt(q,("剩餘配點 %d / 320  ·  先降低其他項目即可調高，每次 5 點"%remain) if custom else "預設主職能力 74 / 65 / 61，其他能力 45–55。",20,138,1040,46,20,MINT,true)
+    for i in 8:
+        var x=19+(i%2)*527
+        var y=193+(i/2)*91
+        var cell=box(q,x,y,512,80,Q,14)
+        var val=int(founder_form.stats[i]) if custom else int(founder_preset()[i])
+        txt(cell,Model.SKILLS[i],14,8,99,40,20,TEXT,true)
+        txt(cell,val,115,8,65,40,22,GOLD,true,CENTER)
+        bar(cell,15,59,274,val*.01,VIOLET)
+        if custom:
+            btn(cell,"−",325,13,78,51,founder_tune.bind(i,-5) if val>30 else Callable(),P,TEXT,22)
+            btn(cell,"＋",414,13,78,51,founder_tune.bind(i,5) if val<55 and remain>=5 else Callable(),P,TEXT,22)
+    btn(p,"‹ 返回開場",427,766,250,49,founder_back,Q,TEXT)
+    btn(p,"成立公司，查看四大將   ›",702,766,809,49,founder_confirm,GOLD,INK,22)
+
+func founder_preset():
+    var a=[48,48,48,48,48,55,45,48]
+    var core=Model.CORE[founder_form.role]
+    for i in 3:a[core[i]]=[74,65,61][i]
+    return a
+
+func founder_gender(g):
+    founder_form.gender=g
+    founder_form.portrait=99+g
+    render()
+func founder_mode(m):
+    founder_form.mode=m
+    render()
+func founder_role(r):
+    founder_form.role=r
+    render()
+func founder_tune(i,n):
+    founder_form.stats[i]+=n
+    render()
+func founder_back():
+    flow="intro"
+    render()
+func open_founder_portraits():
+    flow="portraits"
+    render()
+func founder_portraits():
+    opening_bg()
+    txt(ui,"選擇創辦人形象",33,15,900,61,32,GOLD,true)
+    btn(ui,"‹ 返回設定",1325,18,240,55,founder_back_from_portraits,Q,TEXT)
+    image_at(ui,FOUNDER_ART[founder_form.gender],34,109,365,487)
+    btn(ui,"使用專屬形象",35,629,365,62,founder_pick.bind(99+founder_form.gender),Q,GOLD)
+    var choices=[]
+    for a in model.catalog.artists:
+        if a.face<96 and a.gender==founder_form.gender:choices.append(int(a.face))
+    for j in mini(30,choices.size()):
+        var id=choices[j]
+        var x=430+(j%10)*112
+        var y=108+(j/10)*157
+        box(ui,x-3,y-3,108,137,GOLD if founder_form.portrait==id else Q,8)
+        image_at(ui,face(id),x,y,102,126)
+        btn(ui,"",x,y,102,126,founder_pick.bind(id),Color.TRANSPARENT)
+    txt(ui,"選取後返回角色設定。",432,610,900,51,22,MUTED)
+func founder_pick(id):
+    founder_form.portrait=id
+    flow="founder"
+    render()
+func founder_back_from_portraits():
+    flow="founder"
+    render()
+func founder_confirm():
+    var r=model.found_company(founder_form.name,founder_form.company,founder_form.gender,founder_form.role,founder_form.mode,founder_form.stats,founder_form.portrait)
+    if not r.ok:toast(r.msg);return
+    sel="BOSS"
+    flow="lineup"
+    lineup_return=false
+    banner_index=0
+    save_now()
+    render()
+
+func show_lineup():
+    banner_index=0
+    lineup_return=true
+    flow="lineup"
+    render()
+func close_lineup():
+    flow=""
+    overlay=""
+    page=0
+    render()
+    save_now()
+func poster(p,a,x,y,w,h):
+    var frame=box(p,x,y,w,h,Color("302642"),15,GOLD)
+    frame.clip_contents=true
+    var pic=image_at(frame,face(a.face),0,0,w,h)
+    pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    if a.face>=99 and a.face<=101:
+        var logo_w=w*.45
+        image_at(frame,LOGO,w-logo_w-9,10,logo_w,logo_w*91.0/195.0)
+    return frame
+
+func banner_pick(i):
+    banner_index=i
+    render()
+
+func lineup_screen():
+    opening_bg()
+    txt(ui,"明星名鑑  /  人物立繪",34,22,950,67,38,GOLD,true)
+    txt(ui,S.founder.company+"  ·  四大將與創辦人",36,88,1180,44,21,MUTED)
+    var ids=model.featured()
+    if ids.is_empty():return
+    banner_index=clampi(banner_index,0,ids.size()-1)
+    var a=model.person(ids[banner_index])
+    poster(ui,a,85,137,425,637)
+    for i in ids.size():
+        var b=model.person(ids[i])
+        var thumb=box(ui,531,137+i*126,101,117,Color("332a4c"),11,GOLD if i==banner_index else LINE)
+        var im=image_at(thumb,face(b.face),5,5,91,107)
+        im.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        btn(thumb,"",0,0,101,117,banner_pick.bind(i),Color.TRANSPARENT)
+    var p=box(ui,670,137,875,637,Color("261e3bef"),23,LINE)
+    chip(p,"創辦人兼藝人" if a.id=="BOSS" else "四大將 · "+Model.ROLES[a.role],30,27,231,GOLD,Color("43334e"),19,40)
+    txt(p,model.label(a),30,83,800,78,43,TEXT,true)
+    txt(p,Model.ROLES[a.role]+"   ·   "+a.region+"   ·   "+a.specialty,32,160,800,45,24,MINT,true)
+    txt(p,a.bio,32,218,790,91,23,TEXT,false,LEFT,true)
+    box(p,31,323,810,1,LINE,0)
+    txt(p,"主職綜合能力  "+str(model.score(a,a.role)),32,341,780,47,25,GOLD,true)
+    txt(p,"職涯知名度  "+number(Jobs.fame(a,a.role))+"   ·   粉絲 "+number(a.fans),32,395,790,43,22,MUTED)
+    for i in 4:
+        var cell=box(p,32+i%2*400,454+(i/2)*63,382,52,Q,11)
+        txt(cell,Model.SKILLS[i]+"  "+str(a.stats[i]),13,3,345,46,20,TEXT,true)
+    btn(p,"查看完整檔案",32,587,382,43,lineup_profile.bind(a.id),Q,GOLD,19)
+    btn(ui,"返回經紀公司   ›" if lineup_return else "進入經紀公司   ›",1000,798,545,66,close_lineup,GOLD,INK,23)
+
+func lineup_profile(id):
+    flow=""
+    page=2
+    open_person(id)
+    save_now()
+
+func home():
+    var owned=model.own()
+    txt(ui,S.founder.company+"   /   總部",29,101,345,40,20,TEXT,true)
+    txt(ui,("製作人稱號 · "+Showbiz.title_name(model)) if Showbiz.title_name(model)!="" else "點選小人查看檔案，點選房間管理設施",380,101,490,40,17,MUTED,false,CENTER)
+    var page_count=ceili(owned.size()/6.0)
+    map_page=clampi(map_page,0,page_count-1)
+    if page_count>1:
+        btn(ui,"‹",961,103,44,36,map_turn.bind(-1),Q,MUTED,25)
+        txt(ui,"%d / %d"%[map_page+1,page_count],1006,101,96,40,19,TEXT,true,CENTER)
+        btn(ui,"›",1101,103,44,36,map_turn.bind(1),Q,MUTED,25)
+    else:
+        chip(ui,"1F + 2F    ·    %d 人在館"%mini(6,owned.size()+3),930,107,216,MINT,Q,16,30)
+    box(ui,22,144,1128,642,Q,15,Color("a77966"))
+    var stage=box(ui,26,149,1120,632,DEEP,12)
+    stage.clip_contents=true
+    image_at(stage,HOME_BG,0,0,1120,632)
+    var assigned={}
+    var visitors=[]
+    for i in 6:
+        var xx=373*(i%3)
+        var yy=311*(i/3)
+        btn(stage,"",xx+4,yy+4,368,303,open_room.bind(i),Color.TRANSPARENT)
+        var level=S.rooms[i]
+        var width=[154,154,154,202,202,176][i]
+        var tag=box(stage,xx+16,yy+17,width,36,Color("1b142ced"),12,Color("ffffff37"))
+        txt(tag,Model.ROOM[i],12,0,width-68,36,17,TEXT,true)
+        txt(tag,("Lv."+str(level) if level else "外租"),width-64,0,55,36,15,GOLD if level else MUTED,true,CENTER)
+    var fx=FX.new()
+    put(stage,fx,0,0,1120,632)
+    var crew=owned.slice(map_page*6,map_page*6+6).filter(func(a):return not Schedule.busy(model,a.id))
+    crew.sort_custom(func(a,b):return a.used==S.day and b.used!=S.day)
+    for a in crew:
+        var tr=Schedule.training(model,a.id)
+        var room=5 if a.fatigue>=45 else [1,3,3,4][a.role]
+        if not tr.is_empty():room=2 if tr.group!="" else [1,2,3,4,4,5,1,2][int(tr.skill)]
+        while assigned.has(room):room=(room+1)%6
+        assigned[room]=a
+    for i in 6:
+        var a=assigned.get(i,{})
+        var visit=false
+        if a.is_empty():continue
+        var x=373*(i%3)+136
+        var y=311*(i/3)+135
+        var busy_now=false
+        var training=not Schedule.training(model,a.id).is_empty()
+        var anim=["idle","pop","dance","film","host","idle"][i] if training else "idle"
+        var who=model.label(a)
+        if who.length()>8:who=who.split(" ")[0].left(8)
+        var c=doll(stage,a,x,y,100,anim,open_person.bind(a.id),who,0.0 if training else 91.0)
+        c.accent=GOLD if not visit else MINT
+        if visit:
+            var v=chip(c,["新人","合作","他社"][a.kind],27,-20,50,MINT,Color("211d36ea"),13,23)
+        elif training:chip(c,"練習中",14,-22,72,ROSE,Color("211d36ea"),14,25)
+        c.tooltip_text=Model.LABELS[a.kind]+"  ·  "+a.name+"  ·  "+a.job
+    var pane=box(ui,1170,113,407,674,P,22,LINE)
+    var ready=owned.filter(func(a):return not Schedule.occupied(model,a.id) and a.used!=S.day and a.fatigue<80)
+    txt(pane,"藝人動態",23,13,193,47,26,TEXT,true)
+    chip(pane,"%d / %d 可安排"%[ready.size(),owned.size()],236,12,150,MINT)
+    var ids=model.featured()
+    for a in owned:
+        if not ids.has(a.id):ids.append(a.id)
+    var pages=maxi(1,ceili(ids.size()/4.0))
+    activity_page=clampi(activity_page,0,pages-1)
+    if pages>1:
+        btn(pane,"‹",263,51,35,23,activity_turn.bind(-1),Q,GOLD,15)
+        txt(pane,"%d/%d"%[activity_page+1,pages],300,51,43,23,13,MUTED,true,CENTER)
+        btn(pane,"›",345,51,35,23,activity_turn.bind(1),Q,GOLD,15)
+    for i in mini(4,ids.size()-activity_page*4):
+        var a=model.person(ids[activity_page*4+i])
+        var st=Schedule.activity(model,a.id)
+        var y=77+i*70
+        var p=box(pane,16,y,375,65,Q,13,GOLD if a.id=="BOSS" else Color.TRANSPARENT)
+        doll(p,a,9,0,47)
+        txt(p,model.label(a),71,1,194,27,18,TEXT,true)
+        if st.type!="idle":
+            txt(p,st.label,71,27,197,20,15,MINT if st.type=="work" else ROSE)
+            txt(p,"剩餘 "+st.left,71,46,197,18,13,MUTED)
+        else:
+            txt(p,"今日已安排" if a.used==S.day else ("創辦人 · "+a.job if a.id=="BOSS" else a.job),71,31,197,29,15,MUTED)
+        var action=watch_person.bind(a.id) if st.type=="work" else go_work.bind(a.id)
+        btn(p,"現場" if st.type=="work" else ("練習" if st.type=="training" else "安排"),278,11,84,43,action,Color("554268"),GOLD,18)
+    btn(pane,"✦  四大將與創辦人",23,364,361,47,show_lineup,Q,GOLD,19)
+    box(pane,23,421,361,1,LINE,0)
+    var tasks=[
+        ["完成一次演出",owned.any(func(a):return a.credits.max()>0),"為藝人接下第一份通告。",3],
+        ["邀請業界藝人",S.deals>0,"到市場挑一位搭檔共同演出。",1],
+        ["打造自有攝影棚",S.rooms[3]>0 or S.rooms[4]>0,"投資影視或節目棚，提升通告收入。",4],
+        ["完成一次挖角",S.scouts>0,"與他社藝人合作兩次，或等待約滿。",1],
+        ["累積 20 萬粉絲",model.total_fans()>=200000,"接下大型通告或簽下一位明星。",3]]
+    var completed=tasks.filter(func(d):return d[1]).size()
+    var curr=tasks.filter(func(d):return not d[1])
+    txt(pane,"製作人任務",24,432,240,33,18,MUTED,true)
+    txt(pane,"%d / 5"%completed,282,432,96,34,18,GOLD,true,RIGHT)
+    bar(pane,24,469,355,completed/5.0,GOLD,6)
+    var task=curr[0] if curr else ["本季目標全部達成",true,"繼續培訓藝人，挑戰各領域的最高評價。",2]
+    txt(pane,task[0]+"   ›",24,483,362,39,23,GOLD,true)
+    txt(pane,task[2],25,524,360,36,17,TEXT)
+    btn(pane,"",12,480,383,82,task_go.bind(task),Color.TRANSPARENT)
+    box(pane,23,572,361,1,LINE,0)
+    txt(pane,"公司快訊",24,580,200,38,18,ROSE,true)
+    if S.log.size()>0:txt(pane,S.log[0].text,24,617,357,65,17,TEXT,false,LEFT,true)
+
+func activity_turn(d):
+    var pages=maxi(1,ceili(model.own().size()/4.0))
+    activity_page=posmod(activity_page+d,pages)
+    render()
+
+func map_turn(d):
+    map_page=posmod(map_page+d,ceili(model.own().size()/6.0))
+    render()
+
+func task_go(task):
+    if task[3]==1:go_market(1 if S.deals==0 else 2)
+    elif task[3]==4:open_room(3)
+    elif task[3]==3:
+        for a in model.own():
+            if a.used!=S.day:
+                sel=a.id
+                break
+        goto(3)
+    else:goto(task[3])
+
+func open_room(i):
+    room_focus=i
+    goto(4)
+
+func go_work(id):
+    sel=id
+    goto(3)
+
+func open_person(id):
+    profile_from_bank=overlay=="bank"
+    focus_id=id
+    var a=model.person(id)
+    if a.kind==3: sel=id
+    elif model.person(sel).used==S.day:
+        for member in model.own():
+            if member.used!=S.day:
+                sel=member.id
+                break
+    overlay="profile"
+    render()
+
+func go_market(k):
+    kind_filter=k
+    job_filter=-1
+    region_filter=-1
+    filter_text=""
+    goto(1)
+
+func section(title,desc):
+    txt(ui,title,33,105,480,58,31,TEXT,true)
+    txt(ui,desc,490,109,1075,48,19,MUTED,false,RIGHT)
+
+func select_field(p,names,idx,x,y,w,h,cb):
+    var c=OptionButton.new()
+    c.fit_to_longest_item=false
+    c.clip_text=true
+    c.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    c.add_theme_font_size_override("font_size",19)
+    c.add_theme_constant_override("arrow_margin",12)
+    for k in ["normal","pressed","hover","focus"]:
+        var st=style(Q if k!="hover" else LINE,13,LINE)
+        st.content_margin_left=16
+        c.add_theme_stylebox_override(k,st)
+    var pop=c.get_popup()
+    pop.add_theme_stylebox_override("panel",style(DEEP,8,LINE))
+    pop.add_theme_font_override("font",F)
+    pop.add_theme_font_size_override("font_size",19)
+    pop.add_theme_constant_override("v_separation",12)
+    for word in names:c.add_item(word)
+    c.select(idx)
+    c.item_selected.connect(cb)
+    return put(p,c,x,y,w,h)
+
+func input(p,value,hint,x,y,w,h,cb,max_len=24):
+    var c=LineEdit.new()
+    c.text=value
+    c.placeholder_text=hint
+    c.max_length=max_len
+    c.clear_button_enabled=true
+    c.add_theme_font_size_override("font_size",19)
+    for k in ["normal","focus"]:
+        var st=style(DEEP,12,GOLD if k=="focus" else LINE)
+        st.content_margin_left=16
+        st.content_margin_right=12
+        c.add_theme_stylebox_override(k,st)
+    c.text_changed.connect(cb)
+    return put(p,c,x,y,w,h)
+
+func market():
+    txt(ui,"藝人市場",33,105,480,58,31,TEXT,true)
+    btn(ui,"人才庫 · "+str(S.scouting.shortlist.size()),890,110,260,49,open_bank,Q,MINT,20)
+    btn(ui,"星探中心  ›",1177,110,391,49,open_scout,Q,GOLD,22)
+    for i in 3:
+        var n=S.people.values().filter(func(a):return a.kind==i and Scout.stage(model,a.id)>0).size()
+        var active=i==kind_filter
+        btn(ui,["新人簽約","業界合作","他社挖角"][i]+"   "+str(n),28+185*i,176,172,54,filter_by.bind(i,-2,-2),[GOLD,MINT,ROSE][i] if active else Q,INK if active else TEXT,20)
+    select_field(ui,["全部職涯"]+Model.ROLES,job_filter+1,629,176,225,54,filter_job)
+    select_field(ui,["全部市場"]+model.catalog.regions,region_filter+1,869,176,218,54,filter_region)
+    search_input=input(ui,filter_text,"搜尋姓名、公司、作品或專長",1102,176,468,54,search)
+    draw_cards()
+
+func filter_job(i):
+    filter_by(-2,i-1,-2)
+func filter_region(i):
+    filter_by(-2,-2,i-1)
+func filter_by(k,j,r):
+    if k!=-2:kind_filter=k
+    if j!=-2:job_filter=j
+    if r!=-2:region_filter=r
+    offset=0
+    render()
+func search(word):
+    filter_text=word
+    offset=0
+    draw_cards()
+
+func person_card(parent,a,x,y,w,h):
+    var p=box(parent,x,y,w,h,P,18,LINE)
+    box(p,10,10,107,h-20,Q,14)
+    doll(p,a,12,14,103)
+    var col=[GOLD,MINT,ROSE,VIOLET][a.kind]
+    if Schedule.busy(model,a.id):btn(ui,"觀看工作現場",1330,114,239,48,watch_person.bind(a.id),Q,MINT,19)
+    txt(p,model.label(a),135,10,w-150,38,22,TEXT,true)
+    txt(p,a.region+"   ·   "+a.job,135,50,w-145,29,17,col)
+    var intel=Scout.stage(model,a.id)
+    txt(p,("情報 · "+Scout.STAGES[intel]) if intel<4 else a.specialty,135,81,w-148,27,15,MUTED)
+    var line=["簽約  "+cash(model.price(a)),"合作  "+cash(a.price),"默契 %d  ·  "%a.bond+("可轉會" if a.bond>=40 or S.day>=a.expiry else "約剩 %d 天"%(a.expiry-S.day)),"粉絲  "+number(a.fans)][a.kind]
+    if intel<3:line="天賦與報價待評估"
+    txt(p,line,135,114,w-153,30,17,TEXT,true)
+    btn(p,"",0,0,w,h,open_person.bind(a.id),Color.TRANSPARENT).tooltip_text=a.agency+"   /   "+a.name
+
+func draw_cards():
+    if is_instance_valid(cards):cards.queue_free()
+    cards=put(ui,Control.new(),0,240,1600,555)
+    var result_list=[]
+    for a in S.people.values():
+        if a.kind!=kind_filter or Scout.stage(model,a.id)==0:continue
+        if region_filter>=0 and a.region!=model.catalog.regions[region_filter]:continue
+        if job_filter>=0 and a.role!=job_filter:continue
+        if filter_text.strip_edges()!="" and (a.name+a.agency+a.specialty+a.title).findn(filter_text.strip_edges())<0:continue
+        result_list.append(a)
+    var total=result_list.size()
+    if offset>=total:offset=maxi(0,offset-12)
+    if total==0:
+        txt(cards,"這組條件下沒有藝人",300,130,1000,66,30,MUTED,true,CENTER)
+        btn(cards,"清除篩選",702,220,200,56,go_market.bind(kind_filter),GOLD,INK)
+    for i in mini(12,total-offset):
+        person_card(cards,result_list[i+offset],28+i%4*390,3+i/4*169,374,157)
+    txt(cards,"共 %d 位  ·  %s"%[total,["支付簽約金後可立即安排訓練。","邀請對方與旗下藝人同台，演出後各自維持原合約。","合作累積 40 默契或等合約到期，再談轉會。"][kind_filter]],33,506,1050,48,18,MUTED)
+    pager(cards,offset/12,total,12,506,change_market)
+
+func change_market(n):
+    offset=n*12
+    draw_cards()
+func pager(p,n,total,per,y,cb):
+    var pages=maxi(1,ceili(total/float(per)))
+    btn(p,"上一頁",1205,y,105,46,cb.bind(n-1) if n>0 else Callable(),Q,GOLD,18)
+    txt(p,"%d / %d"%[n+1,pages],1316,y,133,46,19,TEXT,true,CENTER)
+    btn(p,"下一頁",1460,y,106,46,cb.bind(n+1) if n<pages-1 else Callable(),Q,GOLD,18)
+
+func roster():
+    var own=model.own()
+    section("旗下藝人     %d / 24"%own.size(),"點選藝人可查看個人作品、能力、職涯紀錄與排程")
+    for i in mini(12,own.size()-roster_page*12):
+        person_card(ui,own[roster_page*12+i],28+i%4*390,199+i/4*176,374,157)
+    if own.size()<12:
+        var j=own.size()
+        btn(ui,"＋   招募藝人",28+j%4*390,199+j/4*176,374,157,go_market.bind(0),P,GOLD,23)
+    pager(ui,roster_page,own.size(),12,735,roster_flip)
+func roster_flip(n):
+    roster_page=n
+    render()
+
+func back():
+    if overlay=="profile" and profile_from_bank:
+        profile_from_bank=false
+        overlay="bank"
+    else:overlay=""
+    render()
+
+func profile():
+    var a=model.person(focus_id)
+    if a.kind!=3:
+        scout_profile(a)
+        return
+    var col=[GOLD,MINT,ROSE,VIOLET][a.kind]
+    if Schedule.busy(model,a.id):btn(ui,"觀看工作現場",1330,114,239,48,watch_person.bind(a.id),Q,MINT,19)
+    btn(ui,"‹   返回"+PAGES[page],27,113,207,49,back,Q,TEXT,19)
+    btn(ui,"修改藝人資料",1100,114,218,48,open_rename,Q,VIOLET,18)
+    txt(ui,"藝人檔案     /     "+a.id,258,115,700,44,22,MUTED)
+    var card=box(ui,28,179,449,600,P,20,LINE)
+    if a.face>=99 and a.face<=101:
+        poster(card,a,3,4,443,591)
+    elif a.face>=96 and a.face<=101:
+        image_at(card,face(a.face),3,4,443,591)
+    else:
+        image_at(card,face(a.face),10,10,429,429)
+        txt(card,a.name,24,449,401,49,30,TEXT,true,CENTER)
+        txt(card,a.agency+"   /   "+a.region,22,505,405,37,20,MUTED,false,CENTER)
+        chip(card,a.job+"    ·    "+a.specialty,32,551,385,col,Q,18,36)
+    var bio=box(ui,496,179,557,600,P,19,LINE)
+    txt(bio,model.label(a),24,15,406,56,34,TEXT,true)
+    chip(bio,Model.LABELS[a.kind],425,28,103,col,Q,19,35)
+    txt(bio,"%s    ·    %s    ·    %d 歲    ·    %s"%[a.region,a.job,a.age,Model.TRAITS[a.trait]],26,78,512,39,20,col)
+    var sub_text="   /   副職 "+Model.ROLES[int(a.sub)] if a.get("sub",-1)>=0 else ""
+    var agency_text=a.agency if a.get("former","") in ["","自由身"] else "轉自 "+str(a.former)
+    txt(bio,agency_text+"  ·  "+a.specialty+sub_text,25,121,508,35,19,MUTED)
+    txt(bio,"Lv.%d %s  ·  口碑 %d  ·  敬業度 %d (%s)"%[Talent.level(a)+1,Talent.TITLES[Talent.level(a)],a.reputation,a.professional,Talent.GRADES[a.professional_grade]],25,164,506,75,18,MINT,false,LEFT,true)
+    box(bio,24,251,506,1,LINE,0)
+    txt(bio,("試鏡作品" if a.kind==0 else "代表作品")+"     《"+a.title+"》",24,262,510,45,20,GOLD,true)
+    txt(bio,"粉絲   "+number(a.fans)+"    /    累積收入   "+cash(a.earned),25,313,505,38,18,MUTED)
+    for i in 8:
+        var x=25+i%2*261
+        var y=369+(i/2)*53
+        txt(bio,Model.SKILLS[i]+" "+Talent.GRADES[a.grades[i]],x,y,105,33,16,TEXT)
+        bar(bio,x+107,y+10,76,a.stats[i]/float(Talent.cap(a,i)),col)
+        bar(bio,x+107,y+22,76,a.skill_xp[i]*.01,MINT,4)
+        txt(bio,str(a.stats[i])+"/"+str(Talent.cap(a,i)),x+183,y,72,33,15,TEXT,true,RIGHT)
+        bio.tooltip_text="紫色為能力，綠色為下一點的經驗進度"
+    var right=box(ui,1071,179,502,600,P,19,LINE)
+    match a.kind:
+        0:
+            txt(right,"邀請簽約",25,19,460,55,28,TEXT,true)
+            txt(right,"簽約後可安排各職涯通告。工作依時段進行，外出時無法在公司訓練。",26,96,450,100,21,MUTED,false,LEFT,true)
+            doll(right,a,186,212,125)
+            txt(right,"公司名額    %d / 24    ·    每週薪資  $3,800"%model.own().size(),24,407,454,44,19,TEXT,true)
+            offer_button(right,a)
+        1,2:
+            var rival=a.kind==2
+            txt(right,"轉會洽談" if rival else "共演邀約",24,14,448,51,27,TEXT,true)
+            txt(right,("合約已到期，轉會費減半" if a.expiry<=S.day else "合約到期    第 %d 天  ·  還有 %d 天"%[a.expiry,a.expiry-S.day]) if rival else "單次合作  ·  演出結束後保留原經紀約",25,69,457,35,19,col)
+            txt(right,"合作默契     %d / 100"%a.bond,25,116,277,35,20,TEXT,true)
+            txt(right,"可再約" if S.day>=a.next else "第 %d 天開放"%a.next,291,116,182,35,17,MINT,false,RIGHT)
+            bar(right,26,163,448,a.bond/100.0,col)
+            txt(right,"選擇我方搭檔",26,189,438,29,18,MUTED)
+            choose_own(right,24,230,451)
+            var me=model.person(sel)
+            var reason=model.work_reason(me,a.role,0,a)
+            var fee=a.price if not rival else 26000
+            btn(right,"邀請共演   ·   "+cash(fee),24,302,452,63,perform.bind(a.role,0,a.id) if reason=="" else Callable(),MINT,INK,22)
+            txt(right,reason if reason!="" else "共演後默契 +%d，對方休息一天。"%(30 if me.trait==4 else 25),26,375,449,39,18,ROSE if reason!="" else MUTED)
+            if rival: offer_button(right,a)
+            else:
+                txt(right,"合作會擴大曝光，也能替我方累積作品與粉絲。酬勞結算會扣除合作費。",27,448,441,110,20,MUTED,false,LEFT,true)
+        3:
+            if not Schedule.busy(model,a.id):btn(ui,"修改造型",1379,114,190,48,edit_person.bind(a),Q,VIOLET,19)
+            txt(right,"職涯紀錄",25,11,442,57,26,TEXT,true)
+            for i in 4:
+                txt(right,Model.ROLES[i],26,68+42*i,145,39,18,TEXT,true)
+                txt(right,"Lv.%d   ·   %d 作   ·   %s 人氣"%[model.rank_of(a,i),a.credits[i],number(a.fame[i])],175,68+i*42,301,39,17,MUTED,false,RIGHT)
+            box(right,25,246,450,1,LINE,0)
+            txt(right,"近期作品",25,259,255,40,19,GOLD,true)
+            if a.works.size()==0:txt(right,"還沒有作品，先安排一次通告吧。",25,329,455,60,19,MUTED)
+            for j in mini(3,a.works.size()):
+                var rec=a.works[j]
+                txt(right,rec.msg,25,305+j*62,450,32,18,TEXT)
+                txt(right,"第 %d 天   %s   %s   %s"%[rec.day,rec.guest,str(rec.score)+" 分" if rec.score>0 else "",cash(rec.pay)],25,335+j*62,449,25,16,MUTED)
+            txt(right,"成長潛力  "+(str(a.potential) if Talent.hidden_open(a) else "待培養解鎖"),25,501,450,43,18,MINT)
+            btn(right,"天賦突破",25,545,217,48,open_breakthrough,Q,VIOLET,19)
+            btn(right,"培訓與通告",252,545,222,48,go_work.bind(a.id),GOLD,INK,19)
+            if Talent.hidden_open(a):right.tooltip_text="隱藏天賦 · "+Model.SKILLS[int(a.hidden_skill)]+" 經驗加成 10%"
+
+func offer_button(p,a):
+    var reason=model.offer_reason(a)
+    var amount=cash(model.price(a))
+    var label="簽下新人" if a.kind==0 else "提出轉會"
+    txt(p,reason if reason!="" else ("簽約金已含經紀部折扣" if a.kind==0 else "已符合轉會條件"),24,449,454,43,19,ROSE if reason!="" else MINT)
+    btn(p,label+"    "+amount,24,513,452,63,open_popup.bind("sign") if reason=="" else Callable(),GOLD,INK,22)
+
+func choose_own(p,x,y,w):
+    var people=model.own()
+    var ids=people.map(func(a):return a.id)
+    var items=people.map(func(a):return model.label(a)+"  ·  "+Schedule.activity(model,a.id).label)
+    select_field(p,items,ids.find(sel),x,y,w,53,change_own.bind(ids))
+func change_own(i,ids):
+    career_page=0
+    sel=ids[i]
+    career_id=model.person(sel).role
+    render()
+
+func activities():
+    var a=model.person(sel)
+    section("培訓與通告","")
+    txt(ui,"依規模占用 1 至 45 天 · 職涯知名度解鎖大型工作",565,109,630,48,19,MUTED,false,RIGHT)
+    btn(ui,"典禮通告與邀約",1220,110,350,48,go_invitations,Q,MINT,20)
+    var p=box(ui,27,179,412,600,P,21,LINE)
+    choose_own(p,18,18,374)
+    doll(p,a,127,85,158,"idle",open_person.bind(a.id))
+    txt(p,model.label(a),15,293,382,45,26,TEXT,true,CENTER)
+    txt(p,a.job+"   /   "+a.specialty,20,339,370,35,18,MUTED,false,CENTER)
+    for i in 2:
+        var n=[a.fatigue,a.mood][i]
+        txt(p,["疲勞","心情"][i],26,391+i*40,58,33,18)
+        bar(p,88,404+i*40,232,n*.01,[ROSE,MINT][i])
+        txt(p,n,329,391+i*40,48,33,19,TEXT,true,RIGHT)
+    var st=Schedule.activity(model,a.id)
+    txt(p,st.label+" · 剩餘 "+st.left if st.type!="idle" else ("今日 · "+a.last if a.used==S.day else "今日尚未安排行程"),22,467,369,43,18,GOLD,true,CENTER)
+    btn(p,"觀看工作現場" if Schedule.busy(model,a.id) else ("安排休息" if a.used!=S.day else "下一時段"),21,524,370,54,watch_person.bind(a.id) if Schedule.busy(model,a.id) else (do_rest if a.used!=S.day else next_shift),Q,MINT)
+    p=box(ui,455,179,1118,247,P,20,LINE)
+    txt(p,"能力訓練",22,9,315,49,23,TEXT,true)
+    txt(p,"每次 $6,000 · 練習至今日結束 · 100% 提升 1 點",390,14,703,38,18,MUTED,false,RIGHT)
+    var why=model.reason(a,"train")
+    for i in 8:
+        var x=20+(i%4)*272
+        var y=66+(i/4)*83
+        var cell=box(p,x,y,258,72,Q,13)
+        var can=why=="" and S.funds>=6000 and a.stats[i]<Talent.cap(a,i)
+        txt(cell,Model.SKILLS[i],16,6,102,38,21,TEXT if can else MUTED,true)
+        txt(cell,str(a.stats[i])+" · "+str(a.skill_xp[i])+"%",103,7,141,36,18,GOLD if can else MUTED,true,RIGHT)
+        bar(cell,16,53,224,a.skill_xp[i]*.01,MINT)
+        if can:btn(cell,"",0,0,258,72,do_train.bind(i),Color.TRANSPARENT)
+    p=box(ui,455,442,1118,337,P,20,LINE)
+    for i in 4:
+        var on=i==career_id
+        btn(p,Model.ROLES[i],19+i*186,18,176,49,choose_role.bind(i),GOLD if on else Q,INK if on else MUTED)
+    var skill=model.score(a,career_id)
+    txt(p,"綜合能力  %d   /   Lv.%d"%[skill,model.rank_of(a,career_id)],784,18,311,48,19,MINT,true,RIGHT)
+    var k=Model.CORE[career_id]
+    var fame=Jobs.fame(a,career_id)
+    txt(p,"職涯知名度  "+number(fame)+"   ·   "+Model.SKILLS[k[0]]+" / "+Model.SKILLS[k[1]]+" / "+Model.SKILLS[k[2]],22,76,720,42,18,MINT,true)
+    btn(p,"‹",807,76,56,41,career_turn.bind(-1) if career_page>0 else Callable(),Q,GOLD)
+    txt(p,"%d / 3"%(career_page+1),869,76,126,41,19,TEXT,true,CENTER)
+    btn(p,"›",1001,76,72,41,career_turn.bind(1) if career_page<2 else Callable(),Q,GOLD)
+    for n in 3:
+        var t=career_page*3+n
+        if t>=Jobs.ABILITY.size():break
+        var y=129+n*66
+        var reason=model.work_reason(a,career_id,t)
+        txt(p,Jobs.NAMES[career_id][t],24,y,305,29,21,TEXT,true)
+        txt(p,Jobs.DESCRIPTIONS[career_id][t],24,y+29,310,29,14,MUTED)
+        txt(p,"能力 %d · %d 天"%[Jobs.ABILITY[t],Jobs.DAYS[career_id][t]],341,y,205,30,17,TEXT)
+        txt(p,"知名 %s"%number(Jobs.FAME[t]) if Jobs.FAME[t]>0 else "無知名門檻",341,y+29,205,29,16,MINT)
+        txt(p,"簽約金 "+cash(Jobs.signing(t)),553,y,313,48,19,GOLD)
+        btn(p,"查看細項  ›",878,y+4,216,49,open_job_detail.bind(t),Q,MINT,19)
+
+func open_job_detail(t):
+    detail_tier=t
+    project_index=0
+    overlay="job_detail"
+    render()
+
+func close_job_detail():
+    overlay=""
+    render()
+
+func project_pick(i):
+    project_index=i
+    render()
+
+func book_project():
+    var record=model.book(sel,career_id,detail_tier,"",project_index)
+    if not record.ok:
+        toast(record.msg)
+        return
+    watch_id=record.job
+    site_page=(S.clock.active.size()-1)/4
+    page=8
+    overlay=""
+    render()
+    toast(record.msg+" · 推進時段後結算")
+    save_now()
+
+func job_details():
+    var t=detail_tier
+    var a=model.person(sel)
+    var dim=box(ui,0,0,1600,900,Color("070412d9"),0)
+    dim.mouse_filter=Control.MOUSE_FILTER_STOP
+    var p=box(dim,350,95,900,710,P,25,LINE)
+    txt(p,Model.ROLES[career_id]+"  /  "+Jobs.NAMES[career_id][t],32,17,755,55,32,GOLD,true)
+    btn(p,"×",827,22,48,48,close_job_detail,Q,MUTED,24)
+    txt(p,Jobs.DESCRIPTIONS[career_id][t],33,74,834,48,21,TEXT,false,LEFT,true)
+    var opts=Catalog.options(career_id,t)
+    var names=[]
+    for opt in opts:names.append(opt.task+"  ·  "+opt.title)
+    txt(p,"選擇企劃",33,128,135,48,19,MINT,true)
+    select_field(p,names,project_index,170,124,694,53,project_pick)
+    var chosen=opts[project_index]
+    txt(p,"主攻能力  "+Model.SKILLS[chosen.skill]+"  ·  完工額外獲得能力經驗",33,182,829,39,19,MINT,true)
+    box(p,32,229,836,1,LINE,0)
+    var spec=Jobs.metric_spec(career_id,t)
+    var metric=spec[0]+" 目標 "+(str(spec[2]) if spec[1]=="%" else number(spec[2]))+" "+spec[1]
+    if career_id==0 and ("作詞" in chosen.task or "作曲" in chosen.task):metric="詞曲評價 0 至 100 分，分潤依評價計算"
+    var lines=[
+        ["簽約時間","確認後立即簽約，支付保證簽約金"],
+        ["工作時間","%d 天 · %d 個時段"%[Jobs.DAYS[career_id][t],Schedule.duration(career_id,t)]],
+        ["簽約金",cash(Jobs.signing(t))+" · 保證支付"],
+        ["成果分潤",metric+" · 完工依實績支付"],
+        ["能力門檻","綜合能力 %d · 職涯知名度 %s"%[Jobs.ABILITY[t],number(Jobs.FAME[t])]]
+    ]
+    for i in lines.size():
+        var y=239+i*47
+        txt(p,lines[i][0],34,y,146,44,19,MUTED,true)
+        txt(p,lines[i][1],185,y,678,44,20,TEXT)
+    box(p,32,481,836,1,LINE,0)
+    var k=Model.CORE[career_id]
+    var gains=[]
+    for i in 3:gains.append(Model.SKILLS[k[i]]+" +"+str((14+t*3) if i==0 else (8+t*2))+"%")
+    txt(p,"完工經驗  ·  "+" / ".join(gains)+"  +  "+Model.SKILLS[chosen.skill]+" 經驗",33,487,834,51,19,MINT,true)
+    txt(p,"每滿 100% 能力 +1。工作期間無法再安排練習或其他工作。",33,537,831,45,19,MUTED)
+    var why=model.work_reason(a,career_id,t)
+    txt(p,why if why!="" else "可安排 · "+model.label(a),33,590,405,43,19,ROSE if why!="" else MINT,true)
+    btn(p,"返回",33,641,250,51,close_job_detail,Q,TEXT,20)
+    btn(p,"簽約並排入工作" if why=="" else why,482,638,385,58,book_project if why=="" else Callable(),GOLD if why=="" else Q,INK if why=="" else MUTED,21)
+
+func career_turn(d):
+    career_page=clampi(career_page+d,0,2)
+    render()
+
+func choose_role(i):
+    career_page=0
+    career_id=i
+    render()
+
+func finish(r):
+    render()
+    toast(r.msg)
+    if r.ok:
+        beep(SUCCESS)
+        save_now()
+
+func do_train(i):
+    finish(model.train(sel,i))
+
+func do_rest():
+    finish(model.rest(sel))
+
+func perform(r,t,guest):
+    var record=model.book(sel,r,t,guest)
+    if not record.ok:
+        toast(record.msg)
+        return
+    watch_id=record.job
+    site_page=(S.clock.active.size()-1)/4
+    page=8
+    overlay=""
+    render()
+    toast(record.msg+" · 推進時段後結算")
+    save_now()
+
+func end_show():
+    overlay="profile" if result.partner!="" else ""
+    render()
+
+func show_result():
+    var a=model.person(result.id)
+    var i=result.role
+    var room=[5,3,3,4][i]
+    var anim=["pop","film","film","host"][i]
+    var both=result.partner!=""
+    section(result.msg,"演出實況      /      "+["現場演唱","電影拍攝","影集拍攝","棚內錄影"][i]+"      /      第 %d 天"%S.day)
+    var p=box(ui,26,181,944,598,P,20,LINE)
+    p.clip_contents=true
+    var pic=room_pic(p,room,0,0,944,598)
+    pic.pivot_offset=Vector2(472,299)
+    var zoom=create_tween().bind_node(pic).set_loops()
+    zoom.tween_property(pic,"scale",Vector2(1.085,1.085),4.5).set_trans(Tween.TRANS_SINE)
+    zoom.tween_property(pic,"scale",Vector2.ONE,4.5).set_trans(Tween.TRANS_SINE)
+    var effects=FX.new()
+    effects.kind=i
+    put(p,effects,0,0,944,598)
+    var person=doll(p,a,185 if both else 379,224,219,anim)
+    if both:
+        var partner=doll(p,model.person(result.partner),558,216,223,anim)
+        partner.flip=-1
+    var stamp=chip(p,"●   "+["LIVE","REC   /   FILM","REC   /   TV","ON AIR"][i],36,33,179,TEXT,Color("b82b57"),17,38)
+    var status=box(p,0,522,944,76,Color("171129db"),0)
+    txt(status,result.name+("   ×   "+result.guest if both else ""),21,0,895,76,26,TEXT,true,CENTER)
+    p=box(ui,988,181,585,598,P,20,LINE)
+    txt(p,"本場成績",26,22,275,55,28,TEXT,true)
+    chip(p,["演唱評價","電影口碑","戲劇評價","主持評價"][i],376,33,182,VIOLET)
+    txt(p,"%d 分"%result.score,27,81,302,87,59,GOLD,true)
+    txt(p,"粉絲  +"+number(result.fans),270,103,285,47,23,ROSE,true,RIGHT)
+    bar(p,28,183,525,result.score*.01,GOLD,10)
+    var rows=[["簽約金",result.get("signing",0)],["成果分潤",result.get("royalty",result.gross)],["合作費",-result.fee],["公司總收入",result.pay]]
+    for k in rows.size():
+        txt(p,rows[k][0],28,211+k*43,214,41,20,MUTED)
+        txt(p,cash(rows[k][1]),257,211+k*43,292,41,21,MINT if k==3 else TEXT,true,RIGHT)
+    if result.has("metric_name"):
+        txt(p,str(result.metric_name)+"  "+(str(result.metric_value) if result.metric_unit=="%" else number(result.metric_value))+" "+result.metric_unit,28,389,526,40,19,GOLD,true)
+    if result.has("skill_gain"):
+        var gains=[]
+        for k in result.skill_gain:gains.append(str(k)+" +"+str(result.skill_gain[k])+"%")
+        txt(p,"能力經驗  "+" / ".join(gains),28,430,530,42,17,MINT)
+    if both:
+        var g=model.person(result.partner)
+        txt(p,"與 "+g.name+" 默契提升至 "+str(g.bond),26,405,532,55,20,MINT,true,CENTER)
+    else:txt(p,"已收錄到 "+result.name+" 的職涯作品中",23,405,539,55,20,MUTED,true,CENTER)
+    btn(p,"回到邀約" if both else "回到通告",26,498,252,66,end_show,Q,TEXT,21)
+    btn(p,"返回公司",295,498,263,66,goto.bind(0),GOLD,INK,21)
+
+func room_pic(p,i,x,y,w,h):
+    var tex=AtlasTexture.new()
+    tex.atlas=BG
+    var tw=540.0
+    var th=427.0
+    if tw/th>w/float(h):tw=th*w/h
+    else:th=tw*h/w
+    tex.region=Rect2(279+(i%3)*553-tw/2,443+441*(i/3)-th,tw,th)
+    return image_at(p,tex,x,y,w,h)
+
+func home_room_pic(p,i,x,y,w,h):
+    var tex=AtlasTexture.new()
+    tex.atlas=HOME_BG
+    var tw=535.0
+    var th=435.0
+    if tw/th>w/float(h):tw=th*w/h
+    else:th=tw*h/w
+    tex.region=Rect2(278+(i%3)*558-tw/2,235+(i/3)*468-th/2,tw,th)
+    return image_at(p,tex,x,y,w,h)
+
+func edit_person(a):
+    draft=a.duplicate(true)
+    draft.sub=int(a.get("sub",-1))
+    page=6
+    overlay=""
+    render()
+
+func buildings():
+    section("設施建設","未購置的場地可以外租使用   ·   自有設施每級每週維護費 $2,400   ·   最高 Lv.3")
+    for i in 6:
+        var x=28+(i%3)*518
+        var y=176+(i/3)*309
+        var p=box(ui,x,y,505,295,P,19,GOLD if i==room_focus else LINE)
+        home_room_pic(p,i,11,11,483,144)
+        chip(p,Model.ROOM[i],23,24,164,TEXT,Color("20182de9"),19,38)
+        var level=S.rooms[i]
+        chip(p,"Lv."+str(level) if level>0 else "外租中",383,24,96,GOLD,Color("20182de9"),18,38)
+        txt(p,Model.INFO[i],20,163,464,42,20,TEXT,true)
+        txt(p,cash(model.upgrade_price(i)) if level<3 else "已滿級",22,215,204,54,23,GOLD,true)
+        var enabled=level<3 and S.funds>=model.upgrade_price(i)
+        var word=["購置場地","升至 Lv.2","升至 Lv.3","設備完善"][level]
+        if level<3 and not enabled:word="資金不足"
+        btn(p,word,240,215,242,55,construct.bind(i) if enabled else Callable(),GOLD,INK,21)
+func construct(i):
+    room_focus=i
+    open_popup("construct")
+
+func journal():
+    section("公司日誌","每週一扣款   /   下次結算在第 %d 天    ·    最近 150 筆紀錄"%(S.day+7-(S.day-1)%7))
+    var p=box(ui,27,177,482,601,P,20,LINE)
+    txt(p,"公司現金",22,19,425,42,23,TEXT,true)
+    txt(p,cash(S.funds),22,64,435,69,43,GOLD if S.funds>=0 else ROSE,true)
+    for i in 5:
+        var vals=[cash(20000),cash(3800*model.own().size()),cash(model.weekly()-20000-3800*model.own().size()),cash(model.weekly()),str(S.deals)+"  /  "+str(S.scouts)]
+        txt(p,["租金","藝人薪資","設施維護","每週固定支出","共演場次 / 轉會數"][i],22,159+48*i,214,37,19,MUTED)
+        txt(p,vals[i],250,159+48*i,206,37,21,ROSE if i==3 else TEXT,true,RIGHT)
+    txt(p,"近 42 天結餘",23,413,250,43,20,TEXT,true)
+    if S.balance.is_empty():txt(p,"推進日期後開始記錄",20,477,441,68,18,MUTED,false,CENTER)
+    else:
+        var ma=maxf(1.0,maxf(abs(S.balance.min()),abs(S.balance.max())))
+        for i in S.balance.size():
+            var h=100.0*abs(S.balance[i])/ma
+            box(p,25+i*10,574-h,7,maxf(1,h),MINT if S.balance[i]>=0 else ROSE,3)
+    p=box(ui,528,177,1044,539,P,20,LINE)
+    txt(p,"事件紀錄",22,15,460,44,24,TEXT,true)
+    txt(p,"收支",801,19,216,40,17,MUTED,false,RIGHT)
+    for i in mini(8,S.log.size()-log_page*8):
+        var rec=S.log[log_page*8+i]
+        var y=71+i*57
+        box(p,22,y,993,1,LINE,0)
+        txt(p,"第 %d 天"%rec.day,21,y+7,110,40,17,MUTED)
+        chip(p,rec.type,128,y+13,120,VIOLET,Q,15)
+        txt(p,rec.text,268,y+6,569,41,18,TEXT)
+        txt(p,cash(rec.money) if rec.money!=0 else "—",826,y+7,190,40,19,MINT if rec.money>0 else ROSE if rec.money<0 else MUTED,true,RIGHT)
+    pager(ui,log_page,S.log.size(),8,734,flip_log)
+func flip_log(n):
+    log_page=n
+    render()
+
+func creator():
+    var editing=draft.id!=""
+    section("編輯檔案" if editing else "自訂藝人","正式形象照與公司內的 Q 版造型可分開選擇。")
+    var p=box(ui,27,174,413,607,P,20,LINE)
+    txt(p,"形象照",20,12,203,45,22,TEXT,true)
+    if draft.face<96 or draft.face>=102:image_at(p,face(draft.face),39,64,334,334)
+    else:image_at(p,face(draft.face),81,64,251,334)
+    doll(p,draft,159,398,94)
+    btn(p,"切換形象照",22,537,367,50,open_looks,Q,GOLD,20)
+    p=box(ui,456,174,566,607,P,20,LINE)
+    txt(p,"個人資料與公司造型",20,9,509,51,22,TEXT,true)
+    var fields=[
+        ["本名","name",[]],["藝名","stage",[]],
+        ["性別","gender",["女","男","非二元"]],["年齡","age",[]],
+        ["市場","region",model.catalog.regions],["性格","trait",Model.TRAITS],
+        ["主職","role",Model.ROLES],["副職","sub",["未指定"]+Model.ROLES],
+        ["髮型","hair",["俐落短髮","側分","短鮑伯","長捲髮","雙丸子"]],
+        ["髮色","color",["墨黑","栗棕","蜂蜜金","櫻粉","霧藍","紫藤","莓紅"]],
+        ["瞳色","eyes",["深棕","琥珀","海藍","紫羅蘭"]],["膚色","skin",["米白","暖杏","小麥","褐色","深棕"]]]
+    for i in fields.size():
+        var d=fields[i]
+        var x=17+i%2*272
+        var y=65+i/2*76
+        txt(p,d[0],x,y,61,52,18,MUTED)
+        if d[2].is_empty():
+            if i==3:
+                var age=input(p,str(draft.age),"18–55",x+59,y,196,52,set_text.bind("age"))
+                age.max_length=2
+            else:input(p,draft[d[1]],"2–24 個字" if i==0 else "可留空",x+59,y,196,52,set_text.bind(d[1]))
+        else:
+            var idx=draft[d[1]]
+            if d[1]=="region":idx=model.catalog.regions.find(idx)
+            elif d[1]=="sub":idx=int(idx)+1
+            select_field(p,d[2],idx,x+59,y,196,52,set_choice.bind(d[1]))
+    txt(p,"服裝",17,522,61,51,18,MUTED)
+    for i in 8:
+        var c=Color(Puppet.COAT[i])
+        btn(p,"✓" if draft.outfit==i else "",79+i*58,526,46,43,set_choice.bind(i,"outfit"),c,TEXT if i==5 else INK,22)
+    p=box(ui,1038,174,535,607,P,20,LINE)
+    txt(p,"能力配置",21,10,208,55,24,TEXT,true)
+    chip(p,("保留養成成果" if editing else "還有 %d / 18 點"%model.remaining(draft)),293,21,221,MINT)
+    txt(p,"編輯外觀不會重置經驗。" if editing else "每點 +5，初始上限 65，簽約後可再訓練。",20,69,503,40,18,MUTED)
+    for i in 8:
+        var y=118+i*50
+        var n=draft.stats[i]
+        txt(p,Model.SKILLS[i],24,y,69,40,19,TEXT,true)
+        bar(p,92,y+17,206,n*.01,ROSE)
+        txt(p,n,303,y,64,40,20,GOLD,true,CENTER)
+        if not editing:
+            btn(p,"−",394,y,47,40,tune.bind(i,-5) if n>25 else Callable(),Q,TEXT,22)
+            btn(p,"＋",452,y,47,40,tune.bind(i,5) if n<65 and model.remaining(draft)>0 else Callable(),Q,TEXT,22)
+    btn(p,"確認修改" if editing else "簽約加入公司",21,531,492,57,commit_draft,GOLD,INK,21)
+func tune(i,k):
+    draft.stats[i]+=k
+    render()
+func set_text(value,k):
+    draft[k]=int(value) if k=="age" else value
+func set_choice(value,k):
+    if k=="region":draft.region=model.catalog.regions[value]
+    elif k=="sub":draft.sub=value-1
+    else:draft[k]=value
+    if draft.sub==draft.role:draft.sub=-1
+    render()
+func commit_draft():
+    var r=model.custom(draft)
+    if r.ok:
+        sel=draft.id
+        page=2
+        roster_page=model.own().find(model.person(sel))/12
+        finish(r)
+    else:toast(r.msg)
+func open_looks():
+    overlay="looks"
+    target_index=int(draft.face/24) if draft.face<96 else (4+int((draft.face-102)/24) if draft.face>=102 else 0)
+    render()
+func looks():
+    section("挑選形象照","點選造型後會同步建議的 Q 版髮型與配色，可再自由調整。")
+    for i in 6:
+        btn(ui,(Model.ROLES+["新增頭像 I","新增頭像 II"])[i],30,177+i*55,232,48,look_page.bind(i),GOLD if target_index==i else Q,INK if target_index==i else TEXT)
+    btn(ui,"專屬女創辦人",30,500,232,60,choose_look.bind(99),Q,GOLD)
+    btn(ui,"專屬男創辦人",30,572,232,60,choose_look.bind(100),Q,GOLD)
+    btn(ui,"‹  返回創角",30,688,232,62,back,Q,TEXT,21)
+    for j in 24:
+        var x=414+j%6*156
+        var y=171+j/6*155
+        var id=target_index*24+j if target_index<4 else 102+(target_index-4)*24+j
+        box(ui,x-3,y-3,148,148,GOLD if id==draft.face else Q,6)
+        image_at(ui,face(id),x,y,142,142)
+        btn(ui,"",x,y,142,142,choose_look.bind(id),Color.TRANSPARENT)
+func look_page(n):
+    target_index=n
+    render()
+func choose_look(id):
+    if id>=99 and id<102:
+        draft.face=id
+        overlay=""
+        render()
+        return
+    var ref={}
+    for a in model.catalog.artists:
+        if a.face==id:
+            ref=a
+            break
+    if ref.is_empty():return
+    for k in ["hair","color","eyes","skin","outfit","face"]:draft[k]=int(ref[k])
+    overlay=""
+    render()
+
+func modal():
+    var dim=box(ui,0,0,1600,900,Color("070412cd"),0)
+    dim.mouse_filter=Control.MOUSE_FILTER_STOP
+    var p=box(dim,415,151,770,598,P,26,LINE)
+    var titles={"event":"突發事件","disband":"確認解散","save":"存檔與設定","reset":"開始新遊戲","sign":"確認合約","guide":"製作人手冊","import":"讀取備份","advance":"推進至下一天","construct":"設施投資"}
+    txt(p,titles[overlay],33,24,550,60,31,TEXT,true)
+    if overlay!="event":btn(p,"",683,27,54,52,close_popup,Q,MUTED,22,15)
+    box(p,34,101,700,1,LINE,0)
+    var message=""
+    var agree=Callable()
+    var confirm_text="確認"
+    match overlay:
+        "event":
+            exp_event_modal(p)
+            return
+        "disband":
+            message="確定解散 "+str(S.meta.groups[exp_group].name)+"？\n成員會保留個人能力與作品。"
+            agree=exp_disband
+            confirm_text="確認解散"
+        "guide":
+            var items=[["公司","公司供練習與休息。點小人查看檔案。"],["簽約","市場新人支付簽約金即可加入，旗下最多 24 人。"],["合作","選擇我方搭檔。每次合作加 25 默契，隔天對方休息。"],["挖角","默契達 40 或約滿即可談轉會，約滿後費用減半。"],["現場","通告可能跨日，完成後結算。可觀看現場。"],["企劃","底部企劃中心可領任務、組團、簽練習生及宣傳。"]]
+            for i in items.size():
+                txt(p,items[i][0],34,126+61*i,90,45,20,GOLD,true)
+                txt(p,items[i][1],132,126+61*i,608,45,19,TEXT)
+            btn(p,"開始安排",31,509,706,59,close_popup,GOLD,INK)
+            return
+        "save":
+            txt(p,"第 %d 天   /   %d 位旗下藝人   /   餘額 %s"%[S.day,model.own().size(),cash(S.funds)],35,119,703,68,23,GOLD,true)
+            txt(p,"進度會自動儲存在目前裝置。換電腦、移動網頁檔或清除瀏覽器資料前，請先匯出 JSON 備份。",35,191,698,88,20,MUTED,false,LEFT,true)
+            btn(p,"匯出備份",32,297,340,63,export_data,GOLD,INK)
+            btn(p,"讀取備份",395,297,340,63,read_data,Q,TEXT)
+            btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
+            btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
+            txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
+            txt(p,"STARMAKER    /    0.8.5     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            return
+        "advance":
+            message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
+            agree=confirm_week
+            confirm_text="推進至下一天"
+        "sign":
+            var a=model.person(focus_id)
+            txt(p,"邀請 "+model.label(a)+" 加入 "+S.founder.company,34,120,695,58,23,TEXT,true)
+            txt(p,"選擇簽約條件",34,191,690,40,20,MUTED)
+            for i in 3:
+                btn(p,["標準","加價 15%","加價 30%"][i],34+i*235,235,223,55,offer_set.bind(i),GOLD if offer_premium==i else Q,INK if offer_premium==i else TEXT,19)
+            txt(p,"簽約金 "+cash(Scout.quote(model,a,offer_premium))+"  ·  每週薪資 $3,800",34,307,695,51,22,MINT,true)
+            txt(p,"藝人會依公司聲望、調查進度與報價決定是否接受。",34,369,695,72,19,MUTED,false,LEFT,true)
+            btn(p,"取消",35,481,329,71,close_popup,Q,TEXT)
+            btn(p,"提出合約",394,481,338,71,confirm_sign if S.funds>=Scout.quote(model,a,offer_premium) else Callable(),GOLD,INK)
+            return
+        "construct":
+            message=Model.ROOM[room_focus]+"   /   新等級 Lv."+str(S.rooms[room_focus]+1)+"\n\n"+Model.INFO[room_focus]+"\n本次支付     "+cash(model.upgrade_price(room_focus))+"\n每週維護費增加     $2,400"
+            agree=confirm_build
+            confirm_text="確認投資"
+        "reset":
+            message="新遊戲將取代目前的本機自動存檔。若想保留現有進度，請先返回設定頁並匯出備份。"
+            agree=reset_game
+            confirm_text="重新開始"
+        "import":
+            message="已驗證備份。\n\n將切換到第 %d 天，旗下藝人 %d 位。\n讀取後會取代目前自動存檔。"%[picker.s.day,picker.own().size()]
+            agree=import_now
+            confirm_text="確認讀取"
+    txt(p,message,42,121,685,329,23,TEXT,false,LEFT,true)
+    btn(p,"取消",35,481,329,71,close_popup,Q,TEXT)
+    btn(p,confirm_text,394,481,338,71,agree,GOLD,INK)
+
+func confirm_build():
+    overlay=""
+    finish(model.upgrade(room_focus))
+func confirm_week():
+    overlay=handoff.get("return","")
+    next_day(1)
+func confirm_sign():
+    var r=model.sign(focus_id,offer_premium)
+    overlay="profile"
+    if r.ok:sel=focus_id
+    finish(r)
+func ask_reset():
+    overlay="reset"
+    render()
+func reset_game():
+    model.reset()
+    reset_founder_form()
+    flow="intro"
+    sel="S01"
+    offset=0
+    map_page=0
+    goto(0)
+    save_now()
+    toast("新的經紀公司成立了")
+
+func file_dialog(writing):
+    if is_instance_valid(dialog):dialog.queue_free()
+    dialog=FileDialog.new()
+    dialog.access=FileDialog.ACCESS_FILESYSTEM
+    dialog.file_mode=FileDialog.FILE_MODE_SAVE_FILE if writing else FileDialog.FILE_MODE_OPEN_FILE
+    dialog.filters=PackedStringArray(["*.json ; STARMAKER JSON"])
+    dialog.title="匯出存檔" if writing else "選取存檔"
+    dialog.use_native_dialog=true
+    add_child(dialog)
+    dialog.current_dir=OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+    if writing:dialog.current_file="STARMAKER_day%d.json"%S.day
+    dialog.file_selected.connect(save_path if writing else load_path)
+    dialog.popup_centered_ratio(.72)
+func save_path(path):
+    var f=FileAccess.open(path,FileAccess.WRITE)
+    if f==null:
+        toast("無法寫入，請另選存檔位置")
+        return
+    f.store_string(JSON.stringify(S))
+    f.flush()
+    toast("已匯出存檔" if f.get_error()==OK else "無法完成存檔")
+    f.close()
+func load_path(path):
+    var f=FileAccess.open(path,FileAccess.READ)
+    if f==null or f.get_length()>5000000:
+        toast("讀取失敗，請選擇小於 5 MB 的 JSON 存檔")
+        return
+    receive([f.get_as_text()])
+func export_data():
+    if OS.has_feature("web"):
+        JavaScriptBridge.download_buffer(JSON.stringify(S).to_utf8_buffer(),"STARMAKER_day%d.json"%S.day,"application/json")
+    else:file_dialog(true)
+func read_data():
+    if OS.has_feature("web"):
+        var window=JavaScriptBridge.get_interface("window")
+        js_cb=JavaScriptBridge.create_callback(receive)
+        window.starOpen(js_cb)
+    else:file_dialog(false)
+func receive(args):
+    picker=Model.new()
+    if not picker.restore_data(args[0]):
+        toast("存檔不完整或版本不相容，原進度已保留")
+        return
+    overlay="import"
+    render()
+func import_now():
+    model.s=picker.s
+    sel=model.own()[0].id
+    offset=0
+    map_page=0
+    picker=null
+    flow="intro" if S.founder.id=="" else ""
+    goto(0)
+    save_now()
+    toast("已匯入存檔")
+func _unhandled_key_input(event):
+    if event.is_action_pressed("ui_cancel"):
+        if overlay in ["save","guide","sign","reset","construct","advance","import"]:close_popup()
+        elif overlay!="":back()
+        elif page!=0:goto(0)
+        else:open_popup("save")
+
+var closing=false
+func _notification(what):
+    if what==NOTIFICATION_WM_CLOSE_REQUEST and not OS.has_feature("web"):
+        graceful_quit()
+
+func graceful_quit():
+    if closing:return
+    closing=true
+    # Allow the audio mixer to release its in-flight buffers before teardown.
+    sound.stop()
+    music.stop()
+    await get_tree().create_timer(.16).timeout
+    get_tree().quit()
+
+func _exit_tree():
+    sound.stop()
+    music.stop()
+    sound.stream=null
+    music.stream=null
+
+
+# Production center
+
+func exp_center():
+    section("企劃中心","任務、歌唱團體、練習生、宣傳與事件紀錄")
+    for i in 5:
+        btn(ui,["任務","歌唱團體","練習生","商店","事件簿"][i],28+i*310,170,294,52,exp_tab_set.bind(i),GOLD if i==exp_tab else Q,INK if i==exp_tab else TEXT,22)
+    match exp_tab:
+        0:exp_tasks()
+        1:exp_groups()
+        2:exp_trainees()
+        3:exp_shop()
+        4:exp_events()
+
+func exp_tab_set(i):
+    exp_tab=i
+    exp_page=0
+    exp_group=-1
+    exp_members=[]
+    exp_shop_page=0
+    exp_trainee_page=0
+    render()
+
+func exp_tasks():
+    var tasks=Prod.TASKS
+    var maxpage=ceili(tasks.size()/8.0)
+    exp_page=clampi(exp_page,0,maxpage-1)
+    txt(ui,"新手任務與三階段目標   ·   已領取 %d / %d"%[S.meta.claims.size(),tasks.size()],31,227,940,39,20,MINT,true)
+    for j in mini(8,tasks.size()-exp_page*8):
+        var t=tasks[exp_page*8+j]
+        var st=Prod.task_state(model,t)
+        var val=Prod.metric(model,t[3])
+        var x=28+(j%2)*778
+        var y=271+(j/2)*121
+        var p=box(ui,x,y,765,111,P,17,LINE)
+        var col=GOLD if st=="ready" else MINT if st=="claimed" else MUTED
+        txt(p,t[1],19,7,503,38,22,col,true)
+        txt(p,t[2],19,46,507,30,17,TEXT)
+        bar(p,20,92,335,clampf(val/float(t[4]),0,1),col,6)
+        txt(p,"%d / %d   ·   $%s"%[mini(val,t[4]),t[4],number(t[5])],365,79,165,27,15,MUTED,false,RIGHT)
+        var word={"ready":"領取獎勵","claimed":"已領取","locked":"未解鎖","progress":"進行中"}[st]
+        btn(p,word,543,28,205,56,exp_claim.bind(t[0]) if st=="ready" else Callable(),GOLD if st=="ready" else Q,INK if st=="ready" else MUTED,20)
+    pager(ui,exp_page,tasks.size(),8,758,exp_page_set)
+
+func exp_page_set(n):
+    exp_page=n
+    render()
+
+func exp_claim(id):
+    finish(Prod.claim(model,id))
+
+func exp_group_select(i):
+    exp_group=i-1
+    exp_members=[]
+    exp_page=0
+    render()
+
+func exp_group_toggle(id):
+    if exp_members.has(id):exp_members.erase(id)
+    elif exp_members.size()<5:exp_members.append(id)
+    else:
+        toast("每團最多 5 位成員")
+        return
+    render()
+
+func exp_group_name(value):
+    exp_name=value
+
+func exp_groups():
+    var groups=S.meta.groups
+    if exp_group>=groups.size():exp_group=-1
+    var names=["＋ 建立新團"]
+    for g in groups:names.append(g.name+"  ·  默契 "+str(g.cohesion))
+    var p=box(ui,28,239,1002,546,P,20,LINE)
+    select_field(p,names,exp_group+1,18,16,444,53,exp_group_select)
+    if exp_group<0:
+        var choices=Prod.candidates(model)
+        txt(p,"選擇 2 至 5 位歌手  ·  已選 %d 位"%exp_members.size(),20,79,700,39,21,MINT,true)
+        var pages=maxi(1,ceili(choices.size()/8.0))
+        exp_page=clampi(exp_page,0,pages-1)
+        for i in mini(8,choices.size()-exp_page*8):
+            var a=choices[exp_page*8+i]
+            var x=18+(i%4)*244
+            var y=126+(i/4)*171
+            var c=box(p,x,y,233,160,Q,14, GOLD if exp_members.has(a.id) else LINE)
+            doll(c,a,7,15,72)
+            txt(c,model.label(a),81,12,145,43,19,TEXT,true)
+            txt(c,"歌唱 "+str(a.stats[0]),81,54,142,35,16,MUTED)
+            btn(c,"已選" if exp_members.has(a.id) else "加入",81,97,138,46,exp_group_toggle.bind(a.id),GOLD if exp_members.has(a.id) else P,INK if exp_members.has(a.id) else TEXT,18)
+        if choices.is_empty():txt(p,"請先簽下歌手或設定副職為歌手。",22,145,860,60,22,MUTED)
+        btn(p,"‹",670,482,74,45,exp_page_set.bind(exp_page-1) if exp_page>0 else Callable(),Q,GOLD)
+        txt(p,"%d / %d"%[exp_page+1,pages],745,482,110,45,18,TEXT,true,CENTER)
+        btn(p,"›",856,482,74,45,exp_page_set.bind(exp_page+1) if exp_page+1<pages else Callable(),Q,GOLD)
+    else:
+        var g=groups[exp_group]
+        txt(p,g.name+"   /   團體名單",20,79,850,43,25,GOLD,true)
+        for i in g.members.size():
+            var a=model.person(g.members[i])
+            var x=22+i*192
+            doll(p,a,x+32,149,111)
+            txt(p,model.label(a),x,298,181,36,19,TEXT,true,CENTER)
+            txt(p,"歌唱 "+str(a.stats[0]),x,335,181,34,17,MUTED,false,CENTER)
+        txt(p,"累積演出 %d 次    ·    團體粉絲 +%s"%[g.shows,number(g.fans)],22,418,850,50,20,MINT)
+    var side=box(ui,1048,239,524,546,P,20,LINE)
+    if exp_group<0:
+        txt(side,"成立歌唱團體",22,15,478,50,26,GOLD,true)
+        txt(side,"團名",23,72,470,35,18,MUTED)
+        var field=input(side,exp_name,"輸入團名",22,111,480,53,exp_group_name)
+        field.max_length=16
+        txt(side,"成立費 $25,000\n每位歌手只能加入一團，最多成立四團。\n練習生出道後才可加入。",23,182,474,142,20,TEXT,false,LEFT,true)
+        btn(side,"確認成立",22,342,480,60,exp_create,GOLD,INK,23)
+        btn(side,"前往招募歌手",22,415,480,55,exp_recruit_singer,Q,MINT,20)
+    else:
+        var g=groups[exp_group]
+        txt(side,"團體企劃",22,15,475,50,26,GOLD,true)
+        txt(side,"團體默契  %d / 100"%g.cohesion,22,75,475,42,21,TEXT,true)
+        bar(side,24,122,470,g.cohesion/100.0,MINT)
+        txt(side,"排練提升默契，演出占用全員兩個時段。",23,150,472,74,19,MUTED,false,LEFT,true)
+        for i in 2:
+            var practice=i==0
+            var why=Prod.group_reason(model,exp_group,"practice" if practice else "show")
+            btn(side,"團體排練 · $12,000" if practice else "安排團體演出",22,233+i*70,480,57,exp_group_action.bind(practice) if why=="" else Callable(),Q if practice else GOLD,TEXT if practice else INK,21)
+            if why!="":txt(side,why,23,365+i*29,470,29,16,ROSE)
+        btn(side,"解散團體",22,455,480,53,exp_disband_ask,Q,ROSE,20)
+
+func exp_create():
+    var r=Prod.create_group(model,exp_name,exp_members)
+    if r.ok:
+        exp_group=S.meta.groups.size()-1
+        exp_members=[]
+        exp_name=""
+        exp_page=0
+    finish(r)
+
+func exp_group_action(practice):
+    if not practice:
+        var booked=model.book_group(exp_group)
+        if booked.ok:
+            watch_id=booked.job
+            site_page=(S.clock.active.size()-1)/4
+            page=8
+            overlay=""
+        finish(booked)
+        return
+    var r=Prod.group_action(model,exp_group,practice)
+    if r.ok and not practice:
+        exp_result=r
+        overlay="group_show"
+        render()
+        save_now()
+    else:finish(r)
+
+func exp_disband_ask():
+    overlay="disband"
+    modal()
+
+func exp_disband():
+    var r=Prod.disband(model,exp_group)
+    overlay=""
+    exp_group=-1
+    exp_page=0
+    finish(r)
+
+func exp_group_show():
+    section("團體演出","星光舞台  ·  第 %d 天"%S.day)
+    var p=box(ui,28,179,1048,601,P,20,LINE)
+    p.clip_contents=true
+    room_pic(p,5,0,0,1048,601)
+    var fx=FX.new()
+    fx.kind=0
+    put(p,fx,0,0,1048,601)
+    var count=exp_result.members.size()
+    for i in count:
+        var a=model.person(exp_result.members[i])
+        var w=mini(205,int(850.0/count))
+        var x=1048.0*(i+1)/(count+1)-w/2
+        doll(p,a,x,235,w,"pop",Callable(),model.label(a))
+    var side=box(ui,1094,179,478,601,P,20,LINE)
+    txt(side,exp_result.name,22,26,432,57,30,GOLD,true)
+    txt(side,"演出評價",22,109,432,43,20,MUTED)
+    txt(side,str(exp_result.score)+" 分",22,155,432,77,48,GOLD,true)
+    txt(side,"公司收入   "+cash(exp_result.gross)+"\n團體新增粉絲   +"+number(exp_result.fans),22,252,435,107,22,TEXT,false,LEFT,true)
+    btn(side,"返回企劃中心",22,487,430,65,exp_show_done,GOLD,INK,23)
+
+func exp_show_done():
+    overlay=""
+    page=7
+    exp_tab=1
+    render()
+
+func exp_trainee_select(i):
+    exp_trainee_page=i
+    render()
+
+func exp_trainees():
+    var trainees=S.meta.trainees
+    var options=model.s.people.values().filter(func(a):return (a.kind==0 and Scout.stage(model,a.id)>0 and not S.scouting.shortlist.has(a.id)) or trainees.has(a.id))
+    if options.is_empty():
+        txt(ui,"目前沒有待決定的練習生候選人。",30,260,1000,55,24,MUTED)
+        btn(ui,"繼續找 · 星探中心",30,330,420,60,open_scout,Q,GOLD)
+        btn(ui,"查看人才庫 · "+str(S.scouting.shortlist.size()),470,330,420,60,open_bank,Q,MINT)
+        return
+    exp_trainee_page=clampi(exp_trainee_page,0,options.size()-1)
+    var a=options[exp_trainee_page]
+    var p=box(ui,28,239,472,546,P,20,LINE)
+    image_at(p,face(a.face),20,20,432,420 if a.face<96 else 440)
+    txt(p,model.label(a)+"   ·   "+a.job,20,461,432,57,24,GOLD,true,CENTER)
+    p=box(ui,518,239,1054,546,P,20,LINE)
+    var names=options.map(func(v):return ("練習生 · " if trainees.has(v.id) else "新人 · ")+v.name+" / "+v.job)
+    select_field(p,names,exp_trainee_page,20,18,1006,55,exp_trainee_select)
+    var level=Scout.stage(model,a.id)
+    txt(p,a.region+"   ·   "+a.job+("   ·   "+a.specialty if level>=3 else ""),23,87,1000,44,22,MINT,true)
+    txt(p,a.bio if level>=3 else "可安排試鏡，或先存入人才庫。",23,134,1002,62,20,TEXT,false,LEFT,true)
+    txt(p,"主職綜合能力   "+(str(model.score(a,a.role))+" / 100" if level>=3 else "待試鏡"),23,206,600,43,23,TEXT,true)
+    if trainees.has(a.id):
+        bar(p,24,253,990,model.score(a,a.role)/100.0,MINT)
+        var sessions=trainees[a.id].sessions
+        txt(p,"培訓次數  %d / 3    ·    出道條件  主職能力 ≥ 40"%sessions,23,274,990,52,23,GOLD,true)
+        txt(p,Prod.graduation_reason(model,a.id) if Prod.graduation_reason(model,a.id)!="" else "已符合出道條件",23,330,990,40,19,MUTED)
+        var skill=Model.CORE[a.role][0]
+        var why=model.reason(a,"train")
+        btn(p,"訓練 "+Model.SKILLS[skill]+" · $6,000",22,389,492,63,exp_train.bind(a.id,skill) if why=="" and S.funds>=6000 and a.stats[skill]<Talent.cap(a,skill) else Callable(),Q,TEXT,22)
+        btn(p,"正式出道 · $15,000",530,389,497,63,exp_graduate.bind(a.id) if Prod.graduation_reason(model,a.id)=="" else Callable(),GOLD,INK,22)
+        btn(p,"安排休息",22,463,492,55,exp_rest.bind(a.id) if model.reason(a,"rest")=="" else Callable(),Q,MINT,20)
+    else:
+        txt(p,"培訓合約  "+cash(Prod.trainee_fee(model,a))+"   ·   正常簽約 "+cash(model.price(a)),23,250,1000,45,21,GOLD,true)
+        var busy=Scout.audition_busy(model,a.id)
+        var agent=Scout.audition_agent(model)
+        if level<3:
+            btn(p,"星探試鏡 · 免費" if not busy else "試鏡進行中",22,301,492,54,scout_audition.bind(a.id,true) if agent>=0 and not busy else Callable(),Q,MINT,20)
+            btn(p,"外聘試鏡 · "+cash(Scout.AUDITION_COST),530,301,497,54,scout_audition.bind(a.id,false) if not busy and S.funds>=Scout.AUDITION_COST else Callable(),Q,GOLD,20)
+        else:
+            txt(p,"已完成試鏡 · 可決定是否簽下",23,301,990,54,20,MINT)
+        btn(p,"簽下練習生",22,366,1005,58,exp_enroll.bind(a.id) if Prod.trainee_reason(model,a.id)=="" else Callable(),GOLD,INK,22)
+        btn(p,"暫時不簽（存人才庫）",22,436,492,56,trainee_save_next.bind(a.id),Q,VIOLET,20)
+        btn(p,"繼續找",530,436,497,56,open_scout,Q,MINT,20)
+        txt(p,"具試鏡能力的 S 級以上星探可免試鏡費。",23,498,990,38,16,MUTED)
+
+func trainee_save_next(id):
+    var r=Scout.shortlist(model,id)
+    if r.ok:exp_trainee_page=0
+    finish(r)
+
+func exp_enroll(id):
+    finish(Prod.enroll(model,id))
+
+func exp_graduate(id):
+    finish(Prod.graduate(model,id))
+
+func exp_train(id,skill):
+    finish(model.train(id,skill))
+
+func exp_rest(id):
+    finish(model.rest(id))
+
+func exp_shop_cat(i):
+    exp_shop_cat_id=i
+    exp_shop_page=0
+    render()
+
+func exp_target(i):
+    exp_target_id=model.own()[i].id
+    render()
+
+func exp_shop_page_set(i):
+    exp_shop_page=i
+    render()
+
+func exp_shop():
+    var people=model.own()
+    if not people.any(func(a):return a.id==exp_target_id):exp_target_id=people[0].id
+    var idx=people.find_custom(func(a):return a.id==exp_target_id)
+    for i in 3:
+        btn(ui,["道具","宣傳服務","背包"][i],28+i*190,234,176,46,exp_shop_cat.bind(i),GOLD if exp_shop_cat_id==i else Q,INK if exp_shop_cat_id==i else TEXT,20)
+    txt(ui,"使用對象",620,234,127,46,19,MUTED)
+    select_field(ui,people.map(func(a):return model.label(a)),idx,749,232,409,50,exp_target)
+    txt(ui,"宣傳預付費用，隔日起每日結算",1170,232,397,49,17,MINT,false,RIGHT)
+    var list=Prod.SHOP.filter(func(d):return (d[4]==-2) if exp_shop_cat_id==1 else (d[4]!=-2 and (exp_shop_cat_id==0 or int(S.meta.inventory.get(d[0],0))>0)))
+    var pages=maxi(1,ceili(list.size()/8.0))
+    exp_shop_page=clampi(exp_shop_page,0,pages-1)
+    if list.is_empty():txt(ui,"背包目前沒有道具，先到道具頁購買。",40,360,1000,60,24,MUTED)
+    for i in mini(8,list.size()-exp_shop_page*8):
+        var d=list[exp_shop_page*8+i]
+        var x=28+(i%4)*388
+        var y=292+(i/4)*221
+        var p=box(ui,x,y,375,210,P,17,LINE)
+        txt(p,d[2]+"  /  "+d[1],15,10,345,38,20,GOLD,true)
+        txt(p,d[8],15,48,345,39 if d[4]>=0 else 59,16 if d[4]>=0 else 17,TEXT,false,LEFT,true)
+        if d[4]>=0:
+            var a=people[idx]
+            txt(p,str(a.stats[d[4]])+"  ·  經驗 "+str(a.skill_xp[d[4]])+" / 100%",15,87,345,25,16,MINT,true)
+        txt(p,("持有 ×"+str(S.meta.inventory.get(d[0],0))) if exp_shop_cat_id==2 else cash(d[3]),16,114 if d[4]>=0 else 108,337,29,19,MINT,true)
+        if exp_shop_cat_id==2:
+            btn(p,"對所選藝人使用",15,149,345,47,exp_use.bind(d[0]) ,Q,TEXT,19)
+        elif exp_shop_cat_id==1:
+            btn(p,"啟動宣傳",15,149,345,47,exp_launch.bind(d[0]),GOLD,INK,20)
+        else:
+            btn(p,"購買道具",15,149,345,47,exp_buy.bind(d[0]),Q,TEXT,20)
+    pager(ui,exp_shop_page,list.size(),8,758,exp_shop_page_set)
+
+func exp_buy(id):
+    finish(Prod.buy(model,id))
+func exp_use(id):
+    finish(Prod.use_item(model,id,exp_target_id))
+func exp_launch(id):
+    finish(Prod.launch(model,id,exp_target_id))
+
+func exp_events():
+    var p=box(ui,28,240,500,544,P,20,LINE)
+    txt(p,"每日隨機事件",22,19,453,52,27,GOLD,true)
+    txt(p,"%d 種事件   ·   每日 55%% 機率"%Prod.EVENTS.size(),22,80,455,45,22,MINT,true)
+    txt(p,"事件涵蓋演出、媒體、公益、日常與 KUSO 趣事。\n\n事件出現時，選擇處理方式後才能繼續推進。選項會影響資金、粉絲、心情、疲勞、能力或聲望。",23,133,451,218,21,TEXT,false,LEFT,true)
+    txt(p,"已處理 %d 次"%Prod.metric(model,"events"),23,378,450,50,22,GOLD,true)
+    txt(p,"目前宣傳活動 %d / 12"%S.meta.campaigns.size(),23,431,450,44,19,MUTED)
+    p=box(ui,545,240,1027,544,P,20,LINE)
+    txt(p,"事件紀錄",22,15,960,48,25,TEXT,true)
+    if S.meta.history.is_empty():txt(p,"推進下一天，遇到事件並處理後會記錄在此。",23,75,975,55,20,MUTED)
+    var pages=maxi(1,ceili(S.meta.history.size()/7.0))
+    exp_page=clampi(exp_page,0,pages-1)
+    for i in mini(7,S.meta.history.size()-exp_page*7):
+        var h=S.meta.history[exp_page*7+i]
+        var e=Prod.EVENTS[int(h.index)]
+        var a=model.person(h.who)
+        txt(p,"第 %d 天  ·  %s  ·  %s"%[h.day,model.label(a),e[0]],23,68+i*57,968,30,19,TEXT,true)
+        txt(p,e[2][int(h.choice)][0],24,96+i*57,967,26,16,MUTED)
+    btn(p,"‹",699,489,72,43,exp_page_set.bind(exp_page-1) if exp_page>0 else Callable(),Q,GOLD)
+    txt(p,"%d / %d"%[exp_page+1,pages],775,489,113,43,18,TEXT,true,CENTER)
+    btn(p,"›",896,489,72,43,exp_page_set.bind(exp_page+1) if exp_page+1<pages else Callable(),Q,GOLD)
+
+func exp_event_modal(p):
+    var pending=S.meta.pending
+    if pending.is_empty():return
+    var e=Prod.EVENTS[int(pending.index)]
+    var a=model.person(pending.who)
+    txt(p,"第 %d 天   ·   %s"%[S.day,model.label(a)],34,111,695,40,19,MINT,true)
+    txt(p,e[0],34,154,692,54,29,GOLD,true)
+    txt(p,e[1],34,210,692,95,22,TEXT,false,LEFT,true)
+    for i in e[2].size():
+        var o=e[2][i]
+        var y=321+i*112
+        var p2=box(p,32,y,705,103,Q,14,LINE)
+        var effects=[]
+        if o[1]!=0:effects.append("資金 "+("%+d"%o[1]))
+        if o[2]!=0:effects.append("粉絲 "+("%+d"%o[2]))
+        if o[3]!=0:effects.append("心情 "+("%+d"%o[3]))
+        if o[4]!=0:effects.append("疲勞 "+("%+d"%o[4]))
+        if o[5]>=0:effects.append(Model.SKILLS[o[5]]+" +"+str(o[6]))
+        if o[7]!=0:effects.append("聲望 "+("%+d"%o[7]))
+        txt(p2,o[0],14,8,380,38,21,TEXT,true)
+        txt(p2," · ".join(effects),14,46,470,48,16,MUTED,false,LEFT,true)
+        btn(p2,"選擇" if o[1]>=0 or S.funds>=-o[1] else "資金不足",502,22,189,59,exp_resolve.bind(i) if o[1]>=0 or S.funds>=-o[1] else Callable(),GOLD,INK,20)
+
+func exp_resolve(i):
+    var r=Prod.resolve(model,i)
+    if r.ok:overlay=""
+    finish(r)
+
+
+func exp_recruit_singer():
+    go_market(0)
+    filter_by(-2,0,-2)
+func next_shift():
+    var r=model.advance_shift()
+    render()
+    toast(r.msg)
+    save_now()
+
+func watch_person(id):
+    var ceremony=Showbiz.current(model,id)
+    if not ceremony.is_empty():
+        open_ceremony(int(ceremony.series))
+        return
+    for ix in S.clock.active.size():
+        var j=S.clock.active[ix]
+        if id in j.members or id==j.partner:
+            site_page=ix/4
+            watch_id=j.id
+            page=8
+            overlay=""
+            render()
+            return
+    open_person(id)
+
+func watch_job(id):
+    watch_id=id
+    render()
+
+func work_sites():
+    section("工作現場","外出通告即時觀看   ·   推進時段後自動結算   ·   點選左側工作切換現場")
+    var jobs=S.clock.active
+    var j=Schedule.by_id(model,watch_id)
+    if j.is_empty() and not jobs.is_empty():
+        j=jobs[0]
+        watch_id=j.id
+    var list=box(ui,27,179,383,607,P,19,LINE)
+    txt(list,"外出工作",20,12,240,46,25,TEXT,true)
+    chip(list,str(jobs.size())+" 組進行中",208,22,155,MINT,Q,16)
+    var pages=maxi(1,ceili(jobs.size()/4.0))
+    site_page=clampi(site_page,0,pages-1)
+    for i in mini(4,jobs.size()-site_page*4):
+        var item=jobs[site_page*4+i]
+        var p=box(list,13,66+i*91,357,83,Q,13,GOLD if item.id==watch_id else LINE)
+        txt(p,Schedule.NAMES[item.venue]+" · "+(item.group if item.group!="" else model.label(model.person(item.members[0]))),12,3,332,38,19,TEXT,true)
+        txt(p,"剩餘 "+Schedule.remaining(item,S.clock.tick),12,41,225,34,16,MUTED)
+        btn(p,"觀看",248,41,95,33,watch_job.bind(item.id),P,GOLD,16)
+    if pages>1:
+        btn(list,"‹",20,435,75,44,site_flip.bind(-1),Q,GOLD,21)
+        txt(list,"%d / %d"%[site_page+1,pages],100,435,160,44,18,TEXT,true,CENTER)
+        btn(list,"›",270,435,75,44,site_flip.bind(1),Q,GOLD,21)
+    if jobs.is_empty():txt(list,"目前沒有外出工作。",20,80,342,49,20,MUTED)
+    if not jobs.is_empty():
+        btn(list,"暫停自動播放" if auto_watch else "▶ 自動推進",20,512,166,40,toggle_auto,Q,MINT,17)
+        btn(list,"推進至完工",196,512,167,40,finish_current_job,Q,GOLD,17)
+    if not S.clock.history.is_empty():
+        btn(list,"查看最近結算",20,559,343,36,watch_history,Q,MINT,17)
+    var stage=box(ui,427,179,1146,607,P,19,LINE)
+    stage.clip_contents=true
+    if j.is_empty():
+        if preview_venue<4:image_at(stage,VENUE_ART[preview_venue],8,8,1130,590)
+        else:room_pic(stage,5,8,8,1130,590)
+        var shade=box(stage,200,170,746,180,Color("201632ed"),22,LINE)
+        txt(shade,"場地預覽  /  "+Schedule.NAMES[preview_venue],18,12,710,58,29,GOLD,true,CENTER)
+        txt(shade,"尚無進行中的通告，可先瀏覽場地。",20,78,706,52,21,TEXT,false,CENTER)
+        for k in 5:
+            btn(stage,Schedule.NAMES[k],20+k*221,398,210,51,preview_set.bind(k),GOLD if k==preview_venue else Q,INK if k==preview_venue else TEXT,19)
+        btn(stage,"安排通告",389,493,370,59,goto.bind(3),GOLD,INK,23)
+        return
+    if j.venue<4:image_at(stage,VENUE_ART[j.venue],8,8,1130,590)
+    else:room_pic(stage,5,8,8,1130,590)
+    var fx=FX.new()
+    fx.kind=5 if j.venue==0 else j.role
+    put(stage,fx,8,8,1130,590)
+    var anim=["pop","film","film","host"][j.role]
+    if Schedule.phase(j,S.clock.tick)!="正式製作":anim="idle"
+    var members=j.members
+    for i in members.size():
+        var a=model.person(members[i])
+        var x=460+(i-(members.size()-1)*.5)*145
+        var c=doll(stage,a,x,223,200,anim,open_person.bind(a.id),model.label(a),16.0)
+        c.accent=GOLD
+    if j.partner!="":
+        var guest=model.person(j.partner)
+        var c=doll(stage,guest,745,223,200,anim,open_person.bind(guest.id),model.label(guest),12.0)
+        c.flip=-1
+    var badge=chip(stage,"●  "+Schedule.NAMES[j.venue]+"   /   現場直播",27,24,310,TEXT,Color("8a2850ed"),19,40)
+    chip(stage,j.group if j.group!="" else Model.JOB[j.role][j.tier],720,24,385,MINT,Color("211b36ed"),18,40)
+    var band=box(stage,8,506,1130,92,Color("20162feb"),0)
+    txt(band,Schedule.phase(j,S.clock.tick)+"  ·  "+Schedule.SHIFTS[S.clock.tick%3],22,3,590,40,21,TEXT,true)
+    var ratio=clampf(float(S.clock.tick-j.start)/float(j.end-j.start),0,1)
+    bar(band,23,53,755,ratio,MINT,8)
+    txt(band,"第 %d / %d 天"%[int((S.clock.tick-j.start)/3)+1,ceili((j.end-j.start)/3.0)],787,22,313,46,20,GOLD,true,RIGHT)
+
+func finish_current_job():
+    var j=Schedule.by_id(model,watch_id)
+    if j.is_empty():return
+    var end=int(j.end)
+    while S.clock.tick<end and S.meta.pending.is_empty():
+        model.advance_shift()
+    auto_watch=false
+    render()
+    save_now()
+    toast("已處理至第 %d 天"%S.day+(" · 請先處理事件" if not S.meta.pending.is_empty() else " · 工作進度已更新"))
+
+func site_flip(d):
+    site_page+=d
+    var ix=clampi(site_page*4,0,S.clock.active.size()-1)
+    if not S.clock.active.is_empty():watch_id=S.clock.active[ix].id
+    render()
+
+func preview_set(i):
+    preview_venue=i
+    render()
+
+func watch_history():
+    if S.clock.history.is_empty():return
+    var h=S.clock.history[0]
+    if not h.result.get("ok",false):
+        toast("最近工作未完成")
+        return
+    if h.job.group!="":
+        exp_result=h.result
+        overlay="group_show"
+    else:
+        result=h.result.duplicate(true)
+        result.role=int(result.role)
+        overlay="show"
+    render()
+
+func award_pick(i):
+    award_index=i
+    render()
+
+func award_turn(d):
+    award_page=clampi(award_page+d,0,ceili(Awards.SERIES.size()/6.0)-1)
+    render()
+
+func award_fast_forward():
+    var due=Awards.deadline(award_index,S.day)
+    if S.day>=due+5:due+=Awards.PERIOD
+    var target=due+5
+    while S.day<target and S.meta.pending.is_empty():
+        model.advance()
+    render()
+    save_now()
+    toast("已推進至第 %d 天"%S.day+(" · 請處理事件" if not S.meta.pending.is_empty() else ""))
+
+func award_center():
+    section("國際獎季","")
+    for i in 3:
+        btn(ui,["頒獎典禮","典禮邀約","成就稱號"][i],955+i*204,111,193,48,award_tab_pick.bind(i),GOLD if award_tab==i else Q,INK if award_tab==i else TEXT,19)
+    if award_tab==1:
+        invitation_center()
+        return
+    if award_tab==2:
+        achievement_center()
+        return
+    var list=box(ui,27,179,462,605,P,20,LINE)
+    txt(list,"典禮名單",20,12,400,48,25,TEXT,true)
+    for k in 6:
+        var i=award_page*6+k
+        if i>=Awards.SERIES.size():break
+        var series=Awards.SERIES[i]
+        btn(list,series[0]+"  ·  "+series[1],18,70+k*70,426,60,award_pick.bind(i),GOLD if i==award_index else Q,INK if i==award_index else TEXT,21)
+    btn(list,"‹",18,515,93,51,award_turn.bind(-1),Q,GOLD,23)
+    txt(list,"%d / %d"%[award_page+1,ceili(Awards.SERIES.size()/6.0)],120,515,210,51,20,TEXT,true,CENTER)
+    btn(list,"›",345,515,93,51,award_turn.bind(1),Q,GOLD,23)
+    var series=Awards.SERIES[award_index]
+    var p=box(ui,507,179,1066,605,P,20,LINE)
+    txt(p,series[0],23,13,580,55,32,GOLD,true)
+    chip(p,series[1]+"  ·  每 60 天一屆",655,23,250,MINT,Q,17,38)
+    image_at(p,STAGES[award_index],925,12,110,110)
+    btn(p,"",925,12,110,110,open_ceremony.bind(award_index),Color.TRANSPARENT)
+    var due=Awards.deadline(award_index,S.day)
+    txt(p,"評選截止 第 %d 天  ·  入圍 %d 天  ·  頒獎 %d 天"%[due,due+2,due+5],24,72,1008,44,21,TEXT)
+    txt(p,"獎項類別  "+ " / ".join(PackedStringArray(series[3].map(func(c):return c[0]))),24,120,1008,45,19,MUTED)
+    box(p,24,174,1016,1,LINE,0)
+    btn(p,"本屆",784,180,112,40,award_mode.bind(false),GOLD if not award_history else Q,INK if not award_history else TEXT,17)
+    btn(p,"歷屆",910,180,112,40,award_mode.bind(true),GOLD if award_history else Q,INK if award_history else TEXT,17)
+    if award_history:
+        var n=0
+        for h in S.awards.honors:
+            if int(h.series)!=award_index:continue
+            var cat=series[3][int(h.category)][0]
+            txt(p,"第 %d 天  ·  %s  ·  %s"%[h.due+5,cat,h.winner.artist],25,232+n*64,1008,57,20,GOLD if h.ours else TEXT,h.ours)
+            n+=1
+            if n>=4:break
+        if n==0:txt(p,"尚無頒獎紀錄",25,244,980,50,23,MUTED)
+        btn(p,"推進至頒獎",24,515,290,62,award_fast_forward,GOLD,INK,22)
+        btn(p,"觀看舞台動畫",335,515,250,62,open_ceremony.bind(award_index),Q,MINT,20)
+        return
+    var latest=[]
+    var latest_due=-1
+    for r in S.awards.rounds:
+        if int(r.series)==award_index:
+            if int(r.due)>latest_due:
+                latest=[]
+                latest_due=int(r.due)
+            if int(r.due)==latest_due:latest.append(r)
+    if latest.is_empty():
+        txt(p,"尚未公布入圍名單",25,192,980,50,25,TEXT,true)
+        txt(p,"作品完成後依職涯、地區與評選期間自動參與。\n表現、競爭者與評審評分共同決定結果。",25,249,980,88,21,MUTED,false,LEFT,true)
+    else:
+        txt(p,"第 %d 天截止的入圍名單"%latest_due,25,185,980,43,23,TEXT,true)
+        for k in latest.size():
+            var r=latest[k]
+            var y=232+k*92
+            var cat=series[3][int(r.category)][0]
+            var names=r.nominees.map(func(n):return str(n.artist))
+            var winner="待頒獎"
+            if r.winner!="":
+                for n in r.nominees:
+                    if n.key==r.winner:winner=n.artist
+            txt(p,cat+"  ·  "+winner,25,y,1008,37,20,GOLD,true)
+            txt(p,"、".join(PackedStringArray(names)),25,y+38,1008,39,18,MUTED)
+    btn(p,"推進至頒獎",24,515,290,62,award_fast_forward,GOLD,INK,22)
+    btn(p,"觀看舞台動畫",335,515,250,62,open_ceremony.bind(award_index),Q,MINT,20)
+    txt(p,"入圍或高人氣可收到典禮邀約。",600,515,430,62,18,MUTED)
+
+
+func award_mode(history):
+    award_history=history
+    render()
+
+func artist_awards(id):
+    award_history=true
+    for h in S.awards.honors:
+        if id in h.winner.members:
+            award_index=int(h.series)
+            award_page=award_index/6
+            break
+    goto(9)
+
+func open_scout():
+    overlay="scout"
+    scout_agent=clampi(scout_agent,0,S.scouting.agents.size()-1)
+    render()
+
+func scout_market():
+    goto(1)
+
+func scout_set_agent(i):
+    scout_agent=i
+    render()
+func scout_set_place(i):
+    scout_place=i
+    if scout_role>=0 and -1 not in Scout.ROLES[i] and scout_role not in Scout.ROLES[i]:scout_role=-1
+    render()
+func scout_set_role(i):
+    scout_role=i-1
+    render()
+func scout_set_rank(i):
+    hire_rank=i
+    render()
+func scout_set_hire_role(i):
+    hire_role=i-1
+    render()
+func scout_search():
+    finish(Scout.search(model,scout_agent,scout_place,scout_role))
+func scout_hire():
+    finish(Scout.hire(model,hire_rank,hire_role))
+func scout_assess(id):
+    finish(Scout.assess(model,scout_agent,id))
+
+func scout_center():
+    txt(ui,"星探中心",33,105,480,58,31,TEXT,true)
+    txt(ui,"派遣搜尋、試鏡與深度評估",520,109,765,48,19,MUTED,false,RIGHT)
+    btn(ui,"‹  藝人市場",1320,110,250,49,scout_market,Q,GOLD)
+    var p=box(ui,27,177,759,608,P,20,LINE)
+    txt(p,"搜尋與評估",24,15,650,51,27,GOLD,true)
+    var agents=[]
+    for i in S.scouting.agents.size():
+        var a=S.scouting.agents[i]
+        agents.append(str(i+1)+" · "+Scout.RANKS[int(a.rank)]+" 星探 · "+("全職涯" if a.role<0 else Model.ROLES[int(a.role)])+(" · 忙碌" if Scout.agent_busy(model,i) else ""))
+    scout_agent=clampi(scout_agent,0,agents.size()-1)
+    txt(p,"派遣星探",24,74,140,45,19,MUTED)
+    select_field(p,agents,scout_agent,160,72,570,48,scout_set_agent)
+    txt(p,"搜尋地點",24,132,140,45,19,MUTED)
+    select_field(p,Scout.PLACES,scout_place,160,130,570,48,scout_set_place)
+    txt(p,"職涯偏好",24,190,140,45,19,MUTED)
+    select_field(p,["全部職涯"]+Model.ROLES,scout_role+1,160,188,570,48,scout_set_role)
+    var d=Scout.DAYS[scout_place]
+    txt(p,"搜尋 %d 至 %d 天 · 費用 %s"%[d[0],d[1],cash(Scout.COST[scout_place])],24,249,700,49,21,TEXT)
+    btn(p,"派遣搜尋",24,305,706,58,scout_search if Scout.available(model,scout_agent) else Callable(),GOLD,INK,22)
+    txt(p,"進行中的派遣",24,378,700,40,21,MINT,true)
+    if S.scouting.jobs.is_empty():txt(p,"目前沒有派遣。",24,426,700,45,19,MUTED)
+    for i in mini(4,S.scouting.jobs.size()):
+        var j=S.scouting.jobs[i]
+        var job=Scout.PLACES[int(j.place)] if j.type=="search" else "評估 · "+model.label(model.person(j.who))
+        txt(p,str(int(j.agent)+1)+" 號 · "+job+" · 剩餘 "+str(int(j.end)-S.day)+" 天",24,421+i*42,706,40,19,TEXT)
+    var q=box(ui,805,177,768,608,P,20,LINE)
+    txt(q,"聘用星探",24,15,680,51,27,GOLD,true)
+    select_field(q,Scout.RANKS,hire_rank,24,81,332,53,scout_set_rank)
+    select_field(q,["全職涯"]+Model.ROLES,hire_role+1,374,81,365,53,scout_set_hire_role)
+    txt(q,"聘用費 "+cash(Scout.HIRE[hire_rank])+" · "+str(S.scouting.agents.size())+" / 4 位",24,146,710,44,21,TEXT)
+    txt(q,"R 可觀察，S 可試鏡，SR／SSR 可深度評估。專長會提高對應人才的發掘權重。",24,194,710,77,20,MUTED,false,LEFT,true)
+    btn(q,"聘用星探",24,273,714,55,scout_hire if S.scouting.agents.size()<4 else Callable(),Q,MINT,21)
+    box(q,24,350,714,1,LINE,0)
+    txt(q,"已發現 %d 位藝人"%S.scouting.known.size(),24,368,710,45,24,TEXT,true)
+    txt(q,"市場只列出已發現的人才。點選檔案後可繼續評估、試鏡或提出合約。",24,418,710,74,20,MUTED,false,LEFT,true)
+    btn(q,"人才庫 · "+str(S.scouting.shortlist.size()),24,516,340,60,open_bank,Q,MINT,21)
+    btn(q,"查看藝人市場",382,516,356,60,scout_market,GOLD,INK,21)
+
+func scout_profile(a):
+    var level=Scout.stage(model,a.id)
+    btn(ui,"‹   返回人才庫" if profile_from_bank else "‹   返回市場",27,113,207,49,back,Q,TEXT,19)
+    txt(ui,"星探情報  /  "+Scout.STAGES[level],258,115,700,44,22,MUTED)
+    btn(ui,"修改藝人資料",1330,114,239,48,open_rename,Q,VIOLET,19)
+    var p=box(ui,28,179,449,600,P,20,LINE)
+    image_at(p,face(a.face),10,10,429,429)
+    txt(p,model.label(a),20,448,409,53,29,TEXT,true,CENTER)
+    txt(p,a.region+"  ·  "+a.job,20,505,409,41,20,MINT,false,CENTER)
+    var q=box(ui,496,179,557,600,P,20,LINE)
+    txt(q,"人才情報",24,15,502,52,30,GOLD,true)
+    txt(q,"調查進度  "+Scout.STAGES[level],24,70,502,42,21,MINT,true)
+    bar(q,25,117,504,level/4.0,MINT)
+    if level>=4:
+        txt(q,"深度評估 · 屬性天賦",24,133,505,38,21,GOLD,true)
+        for i in 8:
+            var x=25+(i%2)*258
+            var y=177+int(i/2)*62
+            txt(q,Model.SKILLS[i]+"  "+Talent.GRADES[int(a.grades[i])],x,y,245,30,19,MINT,true)
+            txt(q,"能力 %d / %d"%[a.stats[i],Talent.cap(a,i)],x,y+29,245,29,17,MUTED)
+        txt(q,"成長潛力 %d · 敬業度 %d · 口碑 %d"%[a.potential,a.professional,a.reputation],24,439,509,44,18,MINT)
+        txt(q,"性格 · "+Model.TRAITS[a.trait],24,487,500,37,18,TEXT)
+    elif level>=2:
+        txt(q,"主要天賦推估",24,135,505,42,21,TEXT,true)
+        for j in 3:
+            var i=Model.CORE[a.role][j]
+            var grade=int(a.grades[i])
+            var low=maxi(0,grade-1)
+            var high=mini(6,grade+1)
+            txt(q,Model.SKILLS[i]+"  ·  "+Talent.GRADES[low]+" ～ "+Talent.GRADES[high],26,181+j*40,500,37,20,MINT)
+            if level>=3:
+                txt(q,"能力 "+str(a.stats[i]),345,181+j*40,180,37,18,TEXT,false,RIGHT)
+        if level>=3:
+            txt(q,"知名度 Lv.%d · %s"%[Talent.level(a)+1,Talent.TITLES[Talent.level(a)]],24,332,500,40,19,MUTED)
+        txt(q,"完整天賦與潛力需深度評估。",24,528,505,43,18,MUTED)
+    else:txt(q,"尚未確認能力與天賦。",24,150,500,55,21,MUTED)
+    var r=box(ui,1071,179,502,600,P,20,LINE)
+    txt(r,"評估與合約",24,15,449,51,26,GOLD,true)
+    var agents=[]
+    for ag in S.scouting.agents:agents.append(Scout.RANKS[int(ag.rank)]+" · "+("全職涯" if ag.role<0 else Model.ROLES[int(ag.role)]))
+    select_field(r,agents,scout_agent,24,79,451,52,scout_set_agent)
+    scout_agent=clampi(scout_agent,0,S.scouting.agents.size()-1)
+    var rank=int(S.scouting.agents[scout_agent].rank)
+    var can=level in [1,3] and Scout.available(model,scout_agent) and level+1<=Scout.MAX_STAGE[rank]
+    if level in [1,3]:
+        var next=Scout.STAGES[level+1]
+        btn(r,"安排"+next+" · "+cash(4000*level),24,145,451,55,scout_assess.bind(a.id) if can else Callable(),Q,MINT,19)
+    elif level==4:
+        txt(r,"深度評估已完成",24,145,451,55,20,MINT)
+    if level<3:
+        var assigned=Scout.audition_agent(model)
+        var busy=Scout.audition_busy(model,a.id)
+        btn(r,"星探試鏡 · 免費" if not busy else "試鏡／評估進行中",24,211,451,51,scout_audition.bind(a.id,true) if assigned>=0 and not busy else Callable(),Q,MINT,19)
+        btn(r,"外聘試鏡 · "+cash(Scout.AUDITION_COST),24,270,451,51,scout_audition.bind(a.id,false) if not busy and S.funds>=Scout.AUDITION_COST else Callable(),Q,GOLD,19)
+        txt(r,"需空閒 S 級以上星探可免試鏡費。",24,326,451,34,16,MUTED)
+    else:
+        txt(r,"已取得試鏡資料",24,211,451,55,19,MUTED)
+    txt(r,"預估簽約金  "+cash(model.price(a)),24,364,451,40,20,TEXT,true)
+    if a.kind in [0,2]:
+        btn(r,"洽談簽約" if a.kind==0 else "洽談轉會",24,411,451,49,open_popup.bind("sign") if model.offer_reason(a)=="" else Callable(),GOLD,INK,19)
+        if a.kind==0:
+            btn(r,"簽下練習生",24,467,451,49,exp_enroll.bind(a.id) if Prod.trainee_reason(model,a.id)=="" else Callable(),Q,MINT,19)
+    if a.kind in [1,2]:
+        txt(r,"合作對象",24,518,170,34,18,MUTED)
+        choose_own(r,24,552,260)
+        var me=model.person(sel)
+        var why=model.work_reason(me,a.role,0,a)
+        btn(r,"共演",300,552,175,45,perform.bind(a.role,0,a.id) if why=="" else Callable(),MINT,INK,19)
+    var saved=S.scouting.shortlist.has(a.id)
+    btn(r,"移出人才庫" if saved else "暫時不簽 · 存人才庫",24,524 if a.kind!=1 else 411,451,48,scout_save.bind(a.id,not saved) if a.kind==0 else Callable(),Q,VIOLET,18)
+
+func scout_audition(id,free):
+    var ix=Scout.audition_agent(model) if free else -1
+    if free and ix<0:
+        toast("需要空閒的 S 級以上星探")
+        return
+    finish(Scout.audition(model,id,ix))
+
+func scout_save(id,save):
+    finish(Scout.shortlist(model,id,save))
+
+func open_bank():
+    bank_page=0
+    profile_from_bank=false
+    overlay="bank"
+    render()
+
+func bank_flip(i):
+    bank_page=i
+    render()
+
+func talent_bank():
+    txt(ui,"人才庫",33,105,450,58,31,TEXT,true)
+    btn(ui,"繼續搜尋",1120,110,215,49,open_scout,Q,MINT,20)
+    btn(ui,"返回",1350,110,220,49,back,Q,TEXT,20)
+    var people=[]
+    for id in S.scouting.shortlist:
+        var a=model.person(id)
+        if not a.is_empty() and a.kind!=3:people.append(a)
+    bank_page=clampi(bank_page,0,maxi(0,int((people.size()-1)/12)))
+    if people.is_empty():
+        txt(ui,"人才庫目前沒有候選人。",250,300,1100,70,28,MUTED,true,CENTER)
+        btn(ui,"前往星探中心",580,395,440,66,open_scout,GOLD,INK,22)
+    for i in mini(12,people.size()-bank_page*12):
+        person_card(ui,people[bank_page*12+i],28+i%4*390,190+int(i/4)*169,374,157)
+    pager(ui,bank_page,people.size(),12,735,bank_flip)
+
+func open_rename():
+    var a=model.person(focus_id)
+    rename_name=a.name
+    rename_stage=a.stage
+    rename_age=str(a.age)
+    rename_specialty=a.specialty
+    rename_bio=a.bio
+    overlay="rename"
+    render()
+func rename_text(value,key):
+    if key=="name":rename_name=value
+    elif key=="stage":rename_stage=value
+    elif key=="age":rename_age=value
+    elif key=="specialty":rename_specialty=value
+    elif key=="bio":rename_bio=value
+func close_rename():
+    overlay="profile"
+    render()
+func save_rename():
+    if not rename_age.is_valid_int():
+        toast("請輸入有效年齡")
+        return
+    var r=model.update_profile(focus_id,rename_name,rename_stage,int(rename_age),rename_specialty,rename_bio)
+    if r.ok:overlay="profile"
+    finish(r)
+func rename_dialog():
+    var dim=box(ui,0,0,1600,900,Color("070412d9"),0)
+    dim.mouse_filter=Control.MOUSE_FILTER_STOP
+    var p=box(dim,405,104,790,692,P,24,LINE)
+    txt(p,"修改藝人資料",30,20,700,55,30,GOLD,true)
+    for row in [["本名","name",rename_name,"2 至 24 字"],["藝名","stage",rename_stage,"留空時使用本名"],["年齡","age",rename_age,"18 至 55"],["專長","specialty",rename_specialty,"職涯專長"],["簡介","bio",rename_bio,"最多 180 字"]]:
+        var i=[ "name","stage","age","specialty","bio" ].find(row[1])
+        txt(p,row[0],30,92+i*84,110,52,21,TEXT)
+        input(p,row[2],row[3],146,92+i*84,612,55,rename_text.bind(row[1]),180 if i==4 else 24)
+    txt(p,"藝人 ID、作品與養成進度會保留。",30,518,730,43,19,MUTED)
+    btn(p,"取消",30,598,285,61,close_rename,Q,TEXT)
+    btn(p,"儲存資料",370,598,389,61,save_rename,GOLD,INK,22)
+
+func offer_set(i):
+    offer_premium=i
+    render()
+
+var breakthrough_skill=0
+func open_breakthrough():
+    breakthrough_skill=0
+    overlay="breakthrough"
+    render()
+func set_breakthrough(i):
+    breakthrough_skill=i
+    render()
+func close_breakthrough():
+    overlay="profile"
+    render()
+func confirm_breakthrough():
+    var result=Talent.breakthrough(model,focus_id,breakthrough_skill)
+    if result.ok:overlay="profile"
+    finish(result)
+func breakthrough_dialog():
+    var dim=box(ui,0,0,1600,900,Color("070412d9"),0)
+    dim.mouse_filter=Control.MOUSE_FILTER_STOP
+    var p=box(dim,430,170,740,560,P,24,LINE)
+    var a=model.person(focus_id)
+    txt(p,"天賦突破",30,20,670,55,30,GOLD,true)
+    select_field(p,Model.SKILLS,breakthrough_skill,30,95,680,54,set_breakthrough)
+    var i=breakthrough_skill
+    var grade=int(a.grades[i])
+    txt(p,"目前 %s · 能力 %d / %d"%[Talent.GRADES[grade],a.stats[i],Talent.cap(a,i)],30,171,675,47,22,MINT,true)
+    txt(p,"能力達上限前 5 點，並累積 3 次訓練或作品後可突破。",30,234,675,70,20,MUTED,false,LEFT,true)
+    txt(p,"已達最高品質" if grade==6 else "突破費用 "+cash(25000*(grade+1)),30,313,675,46,21,TEXT)
+    btn(p,"取消",30,466,285,62,close_breakthrough,Q,TEXT)
+    btn(p,"確認突破",339,466,369,62,confirm_breakthrough,GOLD,INK,22)
+
+func award_tab_pick(i):
+    award_tab=i
+    award_list_page=0
+    achievement_page=0
+    render()
+
+func invite_turn(d):
+    award_list_page=maxi(0,award_list_page+d)
+    render()
+
+func take_invite(id):
+    finish(Showbiz.accept(model,id))
+
+func invitation_center():
+    var p=box(ui,27,179,1546,605,P,20,LINE)
+    txt(p,"典禮工作與邀請函",22,12,690,48,27,GOLD,true)
+    txt(p,"入圍自動取得出席邀約 · 高人氣可受邀 · 主持另有酬勞",680,14,837,42,19,MUTED,false,RIGHT)
+    var items=[]
+    for o in S.showbiz.offers:
+        if o.status!="expired":items.append(o)
+    items.sort_custom(func(a,b):
+        if (a.status=="open")!=(b.status=="open"):return a.status=="open"
+        return Showbiz.event_day(a)<Showbiz.event_day(b))
+    var pages=maxi(1,ceili(items.size()/4.0))
+    award_list_page=clampi(award_list_page,0,pages-1)
+    if items.is_empty():
+        txt(p,"目前沒有邀約",24,97,1100,52,26,TEXT,true)
+        txt(p,"完成作品並等待入圍名單公布。高人氣藝人也可能收到嘉賓或主持邀請。",24,150,1250,50,21,MUTED)
+        btn(p,"查看頒獎日程",24,225,250,55,award_tab_pick.bind(0),Q,MINT)
+    else:
+        for k in mini(4,items.size()-award_list_page*4):
+            var o=items[award_list_page*4+k]
+            var a=model.person(o.person)
+            var y=69+k*117
+            var row=box(p,20,y,1506,108,Q,14,LINE)
+            image_at(row,STAGES[int(o.series)],10,9,90,90)
+            txt(row,Awards.SERIES[int(o.series)][0]+"頒獎典禮 · "+Showbiz.kind_name(o.kind),116,6,725,42,23,TEXT,true)
+            txt(row,model.label(a)+"  ·  第 %d 天 · 佔用一天"%Showbiz.event_day(o),116,50,700,42,19,MUTED)
+            btn(row,"舞台動畫",1030,28,150,51,open_invite_stage.bind(o.id),P,MINT,18)
+            var labels={"open":"接受邀約","booked":"已排程","done":"已完成","expired":"已結束"}
+            btn(row,labels[o.status],1200,26,280,55,take_invite.bind(o.id) if o.status=="open" else Callable(),GOLD if o.status=="open" else P,INK if o.status=="open" else MUTED,20)
+    btn(p,"‹",23,548,80,44,invite_turn.bind(-1) if award_list_page>0 else Callable(),Q,GOLD)
+    txt(p,"%d / %d"%[award_list_page+1,pages],111,548,150,44,19,TEXT,true,CENTER)
+    btn(p,"›",268,548,80,44,invite_turn.bind(1) if award_list_page<pages-1 else Callable(),Q,GOLD)
+    txt(p,"預約後會保留典禮檔期，與工作及練習互斥。",800,548,716,44,18,MUTED,false,RIGHT)
+
+func achievement_turn(d):
+    achievement_page=maxi(0,achievement_page+d)
+    render()
+
+func equip_title(id):
+    finish(Showbiz.set_title(model,id))
+
+func achievement_center():
+    var before=S.showbiz.unlocked.size()
+    Showbiz.sync(model)
+    if S.showbiz.unlocked.size()!=before:save_now()
+    var p=box(ui,27,179,1546,605,P,20,LINE)
+    var title=Showbiz.title_name(model)
+    txt(p,"成就圖鑑",22,12,380,48,27,GOLD,true)
+    txt(p,"目前稱號  ·  "+(title if title!="" else "尚未裝備")+"   /   %d 張已解鎖"%S.showbiz.unlocked.size(),610,12,640,48,21,MINT,true,RIGHT)
+    btn(p,"取消稱號",1280,15,239,43,equip_title.bind(""),Q,MUTED,18)
+    var pages=ceili(Showbiz.GOALS.size()/4.0)
+    achievement_page=clampi(achievement_page,0,pages-1)
+    for k in 4:
+        var goal=Showbiz.GOALS[achievement_page*4+k]
+        var done=goal[0] in S.showbiz.unlocked
+        var n=Showbiz.metric(model,goal[3])
+        var row=box(p,20,69+k*117,1506,108,Q,14,LINE)
+        image_at(row,icon(11,GOLD if done else MUTED),23,26,53,53)
+        txt(row,goal[1]+"  ·  稱號「"+goal[5]+"」",96,7,830,42,23,TEXT,true)
+        txt(row,goal[2]+"  ·  "+str(mini(n,int(goal[4])))+" / "+str(goal[4]),96,50,850,42,19,MUTED)
+        var equipped=S.showbiz.title==goal[0]
+        btn(row,"已裝備" if equipped else ("裝備稱號" if done else "未解鎖"),1200,26,280,55,equip_title.bind(goal[0]) if done and not equipped else Callable(),GOLD if done and not equipped else P,INK if done and not equipped else MUTED,20)
+    btn(p,"‹",23,548,80,44,achievement_turn.bind(-1) if achievement_page>0 else Callable(),Q,GOLD)
+    txt(p,"%d / %d"%[achievement_page+1,pages],111,548,150,44,19,TEXT,true,CENTER)
+    btn(p,"›",268,548,80,44,achievement_turn.bind(1) if achievement_page<pages-1 else Callable(),Q,GOLD)
+    txt(p,"解鎖後永久保留 · 稱號可自由切換",800,548,716,44,18,MUTED,false,RIGHT)
+
+func open_ceremony(i):
+    if overlay!="ceremony":ceremony_return=overlay
+    ceremony_index=clampi(i,0,11)
+    ceremony_person=""
+    overlay="ceremony"
+    render()
+
+func open_invite_stage(id):
+    var o=Showbiz.find(model,id)
+    if o.is_empty():return
+    open_ceremony(int(o.series))
+    ceremony_person=o.person
+    render()
+
+func ceremony_turn(d):
+    ceremony_person=""
+    ceremony_index=posmod(ceremony_index+d,12)
+    render()
+
+func close_ceremony():
+    overlay=ceremony_return
+    render()
+
+func ceremony_view():
+    var series=Awards.SERIES[ceremony_index]
+    section("頒獎典禮現場","舞台燈光與星光效果即時播放")
+    var p=box(ui,27,179,1546,605,P,20,LINE)
+    var stage=box(p,15,15,575,575,DEEP,16)
+    stage.clip_contents=true
+    image_at(stage,STAGES[ceremony_index],0,0,575,575)
+    if ceremony_person!="":
+        var a=model.person(ceremony_person)
+        if not a.is_empty():
+            doll(stage,a,226,280,125,"host" if a.role==3 or a.sub==3 else ("film" if a.role in [1,2] else "pop"))
+    var fx=CeremonyFX.new()
+    put(stage,fx,0,0,575,575)
+    var ribbon=box(stage,15,512,545,48,Color("20182de9"),12)
+    txt(ribbon,"STARMAKER  ·  典禮舞台",12,0,521,48,19,GOLD,true,CENTER)
+    txt(p,series[0],624,28,859,63,38,GOLD,true)
+    txt(p,series[1]+"  ·  每 60 天一屆",626,99,840,48,23,MINT,true)
+    var due=Awards.deadline(ceremony_index,S.day)
+    txt(p,"下次頒獎  第 %d 天"%(due+5),626,166,850,50,23,TEXT,true)
+    var cats=series[3].map(func(c):return str(c[0]))
+    txt(p,"獎項  ·  "+" / ".join(PackedStringArray(cats)),626,224,860,68,21,MUTED,false,LEFT,true)
+    txt(p,"入圍可安排出席。高人氣藝人有機會受邀，主持職涯亦可能取得司儀通告。",626,302,854,84,21,TEXT,false,LEFT,true)
+    btn(p,"‹ 上一座舞台",626,416,240,54,ceremony_turn.bind(-1),Q,GOLD)
+    btn(p,"下一座舞台 ›",885,416,240,54,ceremony_turn.bind(1),Q,GOLD)
+    btn(p,"返回",626,508,240,62,close_ceremony,Q,TEXT,22)
+    btn(p,"查看典禮邀約",885,508,315,62,go_invitations,GOLD,INK,22)
+
+func go_invitations():
+    ceremony_return=""
+    overlay=""
+    page=9
+    award_tab=1
+    award_list_page=0
+    render()

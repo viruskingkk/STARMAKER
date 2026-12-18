@@ -1,0 +1,203 @@
+{
+  "version": 2,
+  "day": 32,
+  "funds": 1206512,
+  "reputation": 3,
+  "nextId": 2,
+  "artists": [
+    {
+      "name": "測試藝人",
+      "stageName": "",
+      "gender": 0,
+      "age": 20,
+      "personality": 0,
+      "hair": 0,
+      "hairColor": 0,
+      "eyeColor": 0,
+      "skinColor": 1,
+      "outfit": 0,
+      "primaryCareer": "actor",
+      "secondaryCareer": "host",
+      "stats": {
+        "vocal": 25,
+        "dance": 25,
+        "acting": 37,
+        "speech": 35,
+        "variety": 25,
+        "charm": 35,
+        "creativity": 25,
+        "fitness": 25
+      },
+      "id": "artist_0001",
+      "creationStats": {
+        "vocal": 25,
+        "dance": 25,
+        "acting": 35,
+        "speech": 35,
+        "variety": 25,
+        "charm": 35,
+        "creativity": 25,
+        "fitness": 25
+      },
+      "talents": {
+        "vocal": 100,
+        "dance": 100,
+        "acting": 100,
+        "speech": 100,
+        "variety": 100,
+        "charm": 100,
+        "creativity": 100,
+        "fitness": 100
+      },
+      "careerTracks": {
+        "singer": {
+          "exp": 0,
+          "level": 1,
+          "fame": 0,
+          "credits": 0,
+          "works": []
+        },
+        "actor": {
+          "exp": 17,
+          "level": 1,
+          "fame": 173,
+          "credits": 1,
+          "works": [
+            {
+              "name": "網路短劇客串",
+              "day": 2,
+              "pay": 20512,
+              "fans": 173
+            }
+          ]
+        },
+        "host": {
+          "exp": 0,
+          "level": 1,
+          "fame": 0,
+          "credits": 0,
+          "works": []
+        }
+      },
+      "fatigue": 0,
+      "morale": 100,
+      "stress": 0,
+      "fans": 173,
+      "lastActivityDay": 2,
+      "totalEarned": 20512
+    }
+  ],
+  "rooms": [
+    "office",
+    "vocal",
+    "dance",
+    "acting"
+  ],
+  "history": [
+    1494000,
+    1364512,
+    1364512,
+    1364512,
+    1364512,
+    1364512,
+    1325012,
+    1325012,
+    1325012,
+    1325012,
+    1325012,
+    1325012,
+    1325012,
+    1285512,
+    1285512,
+    1285512,
+    1285512,
+    1285512,
+    1285512,
+    1285512,
+    1246012,
+    1246012,
+    1246012,
+    1246012,
+    1246012,
+    1246012,
+    1246012,
+    1206512,
+    1206512,
+    1206512,
+    1206512
+  ],
+  "feed": [
+    {
+      "day": 32,
+      "type": "達成目標",
+      "text": "🎉 公司經營滿 30 天"
+    },
+    {
+      "day": 29,
+      "type": "週營運結算",
+      "text": "租金、薪資與設施維護支出 $39,500"
+    },
+    {
+      "day": 22,
+      "type": "週營運結算",
+      "text": "租金、薪資與設施維護支出 $39,500"
+    },
+    {
+      "day": 20,
+      "type": "粉絲鼓勵",
+      "text": "測試藝人 收到粉絲來信，心情提升"
+    },
+    {
+      "day": 15,
+      "type": "粉絲鼓勵",
+      "text": "測試藝人 收到粉絲來信，心情提升"
+    },
+    {
+      "day": 15,
+      "type": "週營運結算",
+      "text": "租金、薪資與設施維護支出 $39,500"
+    },
+    {
+      "day": 8,
+      "type": "週營運結算",
+      "text": "租金、薪資與設施維護支出 $39,500"
+    },
+    {
+      "day": 2,
+      "type": "公司擴建",
+      "text": "完成建設「演技教室」，花費 $150,000"
+    },
+    {
+      "day": 2,
+      "type": "達成目標",
+      "text": "🎉 第一次演藝工作"
+    },
+    {
+      "day": 2,
+      "type": "演藝通告",
+      "text": "測試藝人 完成「網路短劇客串」，獲得 $20,512、173 粉絲"
+    },
+    {
+      "day": 2,
+      "type": "達成目標",
+      "text": "🎉 首次簽約"
+    },
+    {
+      "day": 1,
+      "type": "能力訓練",
+      "text": "測試藝人 訓練演技 +2，花費 $6,000"
+    },
+    {
+      "day": 1,
+      "type": "開始營業",
+      "text": "歡迎來到星途製作人！招募藝人，培養歌手、演員與主持人。"
+    }
+  ],
+  "seed": -1208214894,
+  "workCount": 1,
+  "achievements": [
+    "first",
+    "stage",
+    "survive"
+  ]
+}
