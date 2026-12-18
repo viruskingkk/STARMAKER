@@ -4,7 +4,7 @@ Godot 4.8 經紀公司經營遊戲，版本 0.8.5。支援歌手、電影演員�
 
 ## Web 遊玩
 
-[開啟 STARMAKER 網頁版](https://viruskingkk.github.io/STARMAKER/)
+[開啟 STARMAKER 網頁版](https://viruskingkk.github.io/STARMAKER/docs/)
 
 首次載入需下載約 65 MB 的遊戲資料。建議使用啟用 WebGL 2 的 Chrome、Edge 或 Safari。遊戲進度儲存在瀏覽器本機，亦可從遊戲內匯出及匯入 JSON 存檔。
 
@@ -35,7 +35,7 @@ godot --headless --path godot --export-release Web
 python3 scripts/build_pages.py build/web docs
 ```
 
-Web 匯出路徑由 `godot/export_presets.cfg` 指向 `build/web/index.html`。部署工作流程會在 main 的 docs 更新後發佈 Pages。請在 GitHub Settings → Pages 將來源設為 GitHub Actions。
+Web 匯出路徑由 `godot/export_presets.cfg` 指向 `build/web/index.html`。目前透過 GitHub Pages 的 main 分支根目錄發佈。根頁會導向 docs/。如需重新設定，請在 GitHub Settings → Pages 選擇 Deploy from a branch、main、/(root)。
 
 ## 驗證
 
