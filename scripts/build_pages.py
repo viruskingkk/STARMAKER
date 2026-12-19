@@ -33,7 +33,7 @@ loader="""<script>
    const name = parsed.pathname.split('/').pop();
    if (!manifest[name] || parsed.origin !== location.origin) return original(url, opts);
    const chunks = await Promise.all(manifest[name].map(async part => {
-     const response = await original(new URL('assets/'+part.file, document.baseURI));
+     const response = await original(new URL('assets/'+part.file+'?v=0.8.14', document.baseURI));
      if (!response.ok) throw Error('載入遊戲資料失敗：'+part.file);
      const bytes = await response.arrayBuffer();
      if (bytes.byteLength !== part.bytes) throw Error('遊戲資料不完整：'+part.file);
