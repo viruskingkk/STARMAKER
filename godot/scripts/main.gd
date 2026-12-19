@@ -8,6 +8,7 @@ const Prod=preload("res://scripts/production.gd")
 const Schedule=preload("res://scripts/schedule.gd")
 const Awards=preload("res://scripts/awards.gd")
 const Showbiz=preload("res://scripts/showbiz.gd")
+const Business=preload("res://scripts/business.gd")
 const Projects=preload("res://scripts/projects.gd")
 const Catalog=preload("res://scripts/project_catalog.gd")
 const Finance=preload("res://scripts/finance.gd")
@@ -128,6 +129,20 @@ var archive_page=0
 var exp_tab=0
 var exp_page=0
 var exp_group=-1
+var group_focus=0
+var biz_tab=0
+var biz_kind=0
+var biz_group=0
+var biz_person=0
+var biz_host=0
+var biz_goods=0
+var biz_qty=0
+var biz_price="250"
+var biz_target=0
+var biz_listing=0
+var biz_new_group=false
+var biz_people=[]
+var biz_hosts=[]
 var exp_members=[]
 var exp_name=""
 var exp_trainee_page=0
@@ -924,7 +939,6 @@ func person_card(parent,a,x,y,w,h):
     box(p,10,10,107,h-20,Q,14)
     doll(p,a,12,14,103)
     var col=[GOLD,MINT,ROSE,VIOLET][a.kind]
-    if Schedule.busy(model,a.id):btn(ui,"觀看工作現場",1330,114,239,48,watch_person.bind(a.id),Q,MINT,19)
     txt(p,model.label(a),135,10,w-150,38,22,TEXT,true)
     txt(p,a.region+"   ·   "+a.job,135,50,w-145,29,17,col)
     var intel=Scout.stage(model,a.id)
@@ -1529,7 +1543,7 @@ func modal():
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
             txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.7     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"STARMAKER    /    0.8.8     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
@@ -1674,8 +1688,8 @@ func _exit_tree():
 
 func exp_center():
     section("企劃中心","任務、歌唱團體、練習生、宣傳與事件紀錄")
-    for i in 6:
-        btn(ui,["任務","歌唱團體","練習生","商店","事件簿","作品製作"][i],28+i*258,170,246,52,exp_tab_set.bind(i),GOLD if i==exp_tab else Q,INK if i==exp_tab else TEXT,22)
+    for i in 7:
+        btn(ui,["任務","歌唱團體","練習生","商店","事件簿","作品製作","粉絲商務"][i],28+i*221,170,211,52,exp_tab_set.bind(i),GOLD if i==exp_tab else Q,INK if i==exp_tab else TEXT,22)
     match exp_tab:
         0:exp_tasks()
         1:exp_groups()
@@ -1683,6 +1697,7 @@ func exp_center():
         3:exp_shop()
         4:exp_events()
         5:project_center()
+        6:business_center()
 
 func exp_tab_set(i):
     exp_tab=i
@@ -1784,16 +1799,32 @@ func exp_groups():
         btn(side,"前往招募歌手",22,415,480,55,exp_recruit_singer,Q,MINT,20)
     else:
         var g=groups[exp_group]
-        txt(side,"團體企劃",22,15,475,50,26,GOLD,true)
-        txt(side,"團體默契  %d / 100"%g.cohesion,22,75,475,42,21,TEXT,true)
-        bar(side,24,122,470,g.cohesion/100.0,MINT)
-        txt(side,"排練提升默契，演出占用全員兩個時段。",23,150,472,74,19,MUTED,false,LEFT,true)
-        for i in 2:
-            var practice=i==0
-            var why=Prod.group_reason(model,exp_group,"practice" if practice else "show")
-            btn(side,"團體排練 · $12,000" if practice else "安排團體演出",22,233+i*70,480,57,exp_group_action.bind(practice) if why=="" else Callable(),Q if practice else GOLD,TEXT if practice else INK,21)
-            if why!="":txt(side,why,23,365+i*29,470,29,16,ROSE)
-        btn(side,"解散團體",22,455,480,53,exp_disband_ask,Q,ROSE,20)
+        txt(side,"團體企劃",22,12,475,45,26,GOLD,true)
+        txt(side,"整體默契  %d / 100"%g.cohesion,22,58,475,36,20,TEXT,true)
+        var chem=Business.chemistry(g)
+        for i in 3:
+            var y=99+i*42
+            txt(side,Business.FOCUS[i],23,y,155,35,17,MUTED)
+            bar(side,180,y+13,230,float(chem[Business.CHEM[i]])/100.0,MINT,7)
+            txt(side,str(chem[Business.CHEM[i]]),416,y,80,35,17,TEXT,true,RIGHT)
+        txt(side,"共同訓練項目",23,230,470,32,17,MUTED)
+        select_field(side,Business.FOCUS,group_focus,22,264,480,46,group_focus_set)
+        var why=Prod.group_reason(model,exp_group,"practice")
+        btn(side,"全員訓練 · $12,000",22,318,480,48,exp_group_action.bind(true) if why=="" else Callable(),Q,TEXT,20)
+        btn(side,"團體活動與通告",22,374,480,48,go_group_business,GOLD,INK,20)
+        btn(side,"原有團體演出",22,430,480,45,exp_group_action.bind(false),Q,MINT,19)
+        btn(side,"解散團體",22,481,480,49,exp_disband_ask,Q,ROSE,19)
+
+func group_focus_set(i):
+    group_focus=i
+    render()
+
+func go_group_business():
+    biz_kind=1
+    biz_group=maxi(0,exp_group)
+    biz_tab=0
+    exp_tab=6
+    render()
 
 func exp_create():
     var r=Prod.create_group(model,exp_name,exp_members)
@@ -1814,7 +1845,7 @@ func exp_group_action(practice):
             overlay=""
         finish(booked)
         return
-    var r=Prod.group_action(model,exp_group,practice)
+    var r=Prod.group_action(model,exp_group,practice,{"focus":group_focus})
     if r.ok and not practice:
         exp_result=r
         overlay="group_show"
@@ -2124,7 +2155,7 @@ func work_sites():
         var c=doll(stage,guest,745,223,200,anim,open_person.bind(guest.id),model.label(guest),12.0)
         c.flip=-1
     var badge=chip(stage,"●  "+Schedule.NAMES[j.venue]+"   /   現場直播",27,24,310,TEXT,Color("8a2850ed"),19,40)
-    chip(stage,j.group if j.group!="" else Model.JOB[j.role][j.tier],720,24,385,MINT,Color("211b36ed"),18,40)
+    chip(stage,Business.KINDS[int(j.biz)] if j.has("biz") else (j.group if j.group!="" else Model.JOB[j.role][j.tier]),720,24,385,MINT,Color("211b36ed"),18,40)
     var band=box(stage,8,506,1130,92,Color("20162feb"),0)
     txt(band,Schedule.phase(j,S.clock.tick)+"  ·  "+Schedule.SHIFTS[S.clock.tick%3],22,3,590,40,21,TEXT,true)
     var ratio=clampf(float(S.clock.tick-j.start)/float(j.end-j.start),0,1)
@@ -2398,19 +2429,21 @@ func scout_profile(a):
         txt(r,"需空閒 S 級以上星探可免試鏡費。",24,326,451,34,16,MUTED)
     else:
         txt(r,"已取得試鏡資料",24,211,451,55,19,MUTED)
-    txt(r,"預估簽約金  "+cash(model.price(a)),24,364,451,40,20,TEXT,true)
-    if a.kind in [0,2]:
-        btn(r,"洽談簽約" if a.kind==0 else "洽談轉會",24,411,451,49,open_popup.bind("sign") if model.offer_reason(a)=="" else Callable(),GOLD,INK,19)
-        if a.kind==0:
-            btn(r,"簽下練習生",24,467,451,49,exp_enroll.bind(a.id) if Prod.trainee_reason(model,a.id)=="" else Callable(),Q,MINT,19)
-    if a.kind in [1,2]:
-        txt(r,"合作對象",24,518,170,34,18,MUTED)
-        choose_own(r,24,552,260)
+    if a.kind==0:
+        txt(r,"預估簽約金  "+cash(model.price(a)),24,364,451,40,20,TEXT,true)
+        btn(r,"洽談簽約",24,411,451,49,open_popup.bind("sign") if model.offer_reason(a)=="" else Callable(),GOLD,INK,19)
+        btn(r,"簽下練習生",24,467,451,49,exp_enroll.bind(a.id) if Prod.trainee_reason(model,a)=="" else Callable(),Q,MINT,19)
+    elif a.kind in [1,2]:
+        txt(r,"合作／轉會 · "+cash(model.price(a)),24,350,451,35,19,TEXT,true)
+        if a.kind==2:
+            btn(r,"洽談轉會",24,388,451,42,open_popup.bind("sign") if model.offer_reason(a)=="" else Callable(),GOLD,INK,18)
+        txt(r,"選擇我方搭檔",24,433,451,29,17,MUTED)
+        choose_own(r,24,461,451)
         var me=model.person(sel)
         var why=model.work_reason(me,a.role,0,a)
-        btn(r,"共演",300,552,175,45,perform.bind(a.role,0,a.id) if why=="" else Callable(),MINT,INK,19)
+        btn(r,"邀請共演",24,519,451,32,perform.bind(a.role,0,a.id) if why=="" else Callable(),Q,MINT,18)
     var saved=S.scouting.shortlist.has(a.id)
-    btn(r,"移出人才庫" if saved else "暫時不簽 · 存人才庫",24,524 if a.kind!=1 else 411,451,48,scout_save.bind(a.id,not saved) if a.kind==0 else Callable(),Q,VIOLET,18)
+    btn(r,"移出人才庫" if saved else "暫時不簽 · 存人才庫",24,555,451,40,bank_remove.bind(a.id) if saved else scout_save.bind(a.id,true),Q,VIOLET,18)
 
 func scout_audition(id,free):
     var ix=Scout.audition_agent(model) if free else -1
@@ -2445,8 +2478,25 @@ func talent_bank():
         txt(ui,"人才庫目前沒有候選人。",250,300,1100,70,28,MUTED,true,CENTER)
         btn(ui,"前往星探中心",580,395,440,66,open_scout,GOLD,INK,22)
     for i in mini(12,people.size()-bank_page*12):
-        person_card(ui,people[bank_page*12+i],28+i%4*390,190+int(i/4)*169,374,157)
+        bank_card(people[bank_page*12+i],28+i%4*390,190+int(i/4)*169)
     pager(ui,bank_page,people.size(),12,735,bank_flip)
+
+func bank_card(a,x,y):
+    var p=box(ui,x,y,374,157,P,17,LINE)
+    image_at(p,face(a.face),10,10,86,86)
+    txt(p,model.label(a),105,8,257,38,22,TEXT,true)
+    txt(p,a.region+" · "+a.job,105,47,257,30,17,MINT)
+    txt(p,Scout.STAGES[Scout.stage(model,a.id)],105,78,257,25,16,MUTED)
+    btn(p,"查看資料",10,108,173,40,open_person.bind(a.id),Q,GOLD,18)
+    btn(p,"移出人才庫",190,108,174,40,bank_remove.bind(a.id),Q,VIOLET,18)
+
+func bank_remove(id):
+    var was_profile=overlay=="profile"
+    var r=Scout.shortlist(model,id,false)
+    if r.ok and was_profile:
+        overlay="bank" if profile_from_bank else ""
+        profile_from_bank=false
+    finish(r)
 
 func open_rename():
     var a=model.person(focus_id)
@@ -2928,3 +2978,139 @@ func project_center():
         txt(detail,"合作費 · "+cash(0 if prod_helper==0 else 6000+int(model.person(prod_helpers_ids[prod_helper]).stats[d[1]])*160),17,257,460,43,19,MUTED)
         if d[4]:txt(detail,"此階段由主藝人執行",17,306,460,44,18,MUTED)
         btn(detail,"安排此階段",17,411,460,65,prod_assign,GOLD,INK,22)
+
+var listing_price="250"
+
+func biz_tab_set(i):
+    biz_tab=i
+    render()
+func biz_kind_set(i):
+    biz_kind=i
+    render()
+func biz_group_set(i):
+    biz_group=i
+    render()
+func biz_person_set(i):
+    biz_person=i
+    render()
+func biz_host_set(i):
+    biz_host=i
+    render()
+func biz_goods_set(i):
+    biz_goods=i
+    biz_price=str(Business.PRICES[i])
+    render()
+func biz_qty_set(i):
+    biz_qty=i
+    render()
+func biz_mode_set(group):
+    biz_new_group=group
+    render()
+func biz_price_text(value):
+    biz_price=value
+func listing_price_text(value):
+    listing_price=value
+func biz_listing_set(i):
+    biz_listing=i
+    listing_price=str(S.biz.merch[i].price)
+    render()
+func biz_book():
+    var group= biz_kind in Business.GROUP
+    var solo="" if group else biz_people[biz_person]
+    var host=biz_hosts[biz_host] if biz_kind in Business.PROGRAM and not biz_hosts.is_empty() else ""
+    var r=Business.book(model,biz_kind,solo,biz_group if group else -1,host)
+    if r.ok:
+        watch_id=r.job
+        site_page=(S.clock.active.size()-1)/4
+        page=8
+        overlay=""
+    finish(r)
+func biz_produce():
+    var price=int(biz_price) if biz_price.is_valid_int() else 0
+    var owner="" if biz_new_group or biz_people.is_empty() else biz_people[biz_person]
+    finish(Business.produce(model,biz_goods,owner,biz_group if biz_new_group else -1,[100,300,1000][biz_qty],price))
+func biz_reprice():
+    if S.biz.merch.is_empty():return
+    var price=int(listing_price) if listing_price.is_valid_int() else 0
+    finish(Business.price(model,S.biz.merch[biz_listing].id,price))
+func biz_stop():
+    if not S.biz.merch.is_empty():finish(Business.stop(model,S.biz.merch[biz_listing].id))
+func business_center():
+    for i in 3:
+        btn(ui,["活動與節目","周邊販售","商務紀錄"][i],28+i*516,234,500,48,biz_tab_set.bind(i),GOLD if biz_tab==i else Q,INK if biz_tab==i else TEXT,21)
+    var left=box(ui,28,297,758,487,P,20,LINE)
+    var right=box(ui,805,297,768,487,P,20,LINE)
+    var groups=S.meta.groups
+    biz_group=clampi(biz_group,0,maxi(0,groups.size()-1))
+    var group_names=groups.map(func(g):return g.name+" · 默契 "+str(g.cohesion))
+    var people=model.own().filter(func(a):return not S.meta.trainees.has(a.id))
+    if biz_tab==0:
+        txt(left,"安排活動",23,12,700,48,26,GOLD,true)
+        select_field(left,Business.KINDS,biz_kind,23,65,709,51,biz_kind_set)
+        var group=biz_kind in Business.GROUP
+        if group:
+            txt(left,"參與團體",23,126,700,34,18,MUTED)
+            if not groups.is_empty():select_field(left,group_names,biz_group,23,161,709,49,biz_group_set)
+            else:txt(left,"請先成立歌唱團體",23,161,700,49,21,ROSE)
+        else:
+            biz_people=people.filter(func(a):return biz_kind!=2 or a.role==0 or a.sub==0).map(func(a):return a.id)
+            biz_person=clampi(biz_person,0,maxi(0,biz_people.size()-1))
+            txt(left,"參與藝人",23,126,700,34,18,MUTED)
+            if not biz_people.is_empty():select_field(left,biz_people.map(func(id):return model.label(model.person(id))),biz_person,23,161,709,49,biz_person_set)
+            else:txt(left,"沒有符合職涯的藝人",23,161,700,49,20,ROSE)
+        biz_hosts=people.filter(func(a):return (a.role==3 or a.sub==3) and (not groups[biz_group].members.has(a.id) if group and not groups.is_empty() else (biz_people.is_empty() or a.id!=biz_people[biz_person]))).map(func(a):return a.id)
+        biz_host=clampi(biz_host,0,maxi(0,biz_hosts.size()-1))
+        if biz_kind in Business.PROGRAM:
+            txt(left,"自家主持人",23,222,700,34,18,MUTED)
+            if not biz_hosts.is_empty():select_field(left,biz_hosts.map(func(id):return model.label(model.person(id))),biz_host,23,257,709,49,biz_host_set)
+            else:txt(left,"請先簽下不同的主持人",23,257,700,49,20,ROSE)
+        txt(left,"預算 "+cash(Business.COST[biz_kind])+" · "+str(Business.SHIFTS[biz_kind])+" 個時段",23,319,709,44,21,MINT,true)
+        var enabled=(not groups.is_empty() if group else not biz_people.is_empty()) and (not biz_kind in Business.PROGRAM or not biz_hosts.is_empty())
+        btn(left,"確認安排",23,383,709,66,biz_book if enabled else Callable(),GOLD,INK,23)
+        txt(right,Business.KINDS[biz_kind],24,15,715,55,28,GOLD,true)
+        txt(right,"活動會占用所有參與者的檔期。完成後依表現與粉絲規模計算參與人次、收入及藝人分潤。",24,82,713,103,21,TEXT,false,LEFT,true)
+        txt(right,"自家節目可邀請旗下歌手或整團，搭配另一位旗下主持人。",24,194,713,82,20,MUTED,false,LEFT,true)
+        if group and not groups.is_empty():
+            var chem=Business.chemistry(groups[biz_group])
+            for i in 3:
+                txt(right,Business.FOCUS[i]+" "+str(chem[Business.CHEM[i]]),24,293+i*48,260,40,19,MINT,true)
+                bar(right,283,309+i*48,430,float(chem[Business.CHEM[i]])/100.0,MINT,7)
+    elif biz_tab==1:
+        txt(left,"製作周邊商品",23,12,700,48,26,GOLD,true)
+        select_field(left,Business.GOODS,biz_goods,23,64,709,49,biz_goods_set)
+        btn(left,"個人",23,125,345,42,biz_mode_set.bind(false),GOLD if not biz_new_group else Q,INK if not biz_new_group else TEXT,19)
+        btn(left,"團體",383,125,349,42,biz_mode_set.bind(true),GOLD if biz_new_group else Q,INK if biz_new_group else TEXT,19)
+        if biz_new_group:
+            if not groups.is_empty():select_field(left,group_names,biz_group,23,178,709,49,biz_group_set)
+            else:txt(left,"尚無團體",23,178,700,49,20,ROSE)
+        else:
+            biz_people=people.map(func(a):return a.id)
+            biz_person=clampi(biz_person,0,maxi(0,biz_people.size()-1))
+            if not biz_people.is_empty():select_field(left,biz_people.map(func(id):return model.label(model.person(id))),biz_person,23,178,709,49,biz_person_set)
+        select_field(left,["100 件","300 件","1,000 件"],biz_qty,23,239,345,49,biz_qty_set)
+        input(left,biz_price,"售價 20–2000",383,239,349,49,biz_price_text,4)
+        txt(left,"製作成本每件 "+cash(Business.UNIT_COST[biz_goods])+" · 建議售價 "+cash(Business.PRICES[biz_goods]),23,305,709,49,19,MINT)
+        btn(left,"製作並上架",23,385,709,64,biz_produce if (not groups.is_empty() if biz_new_group else not people.is_empty()) else Callable(),GOLD,INK,23)
+        txt(right,"販售中與庫存",24,12,710,48,26,GOLD,true)
+        if S.biz.merch.is_empty():
+            txt(right,"尚未上架商品。每日依粉絲數與售價結算銷量。",24,85,710,100,21,MUTED,false,LEFT,true)
+        else:
+            biz_listing=clampi(biz_listing,0,S.biz.merch.size()-1)
+            var labels=S.biz.merch.map(func(m):return "#%d %s · %s"%[m.id,Business.GOODS[int(m.goods)],model.label(model.person(m.members[0]))])
+            select_field(right,labels,biz_listing,24,65,717,50,biz_listing_set)
+            var m=S.biz.merch[biz_listing]
+            txt(right,"庫存 %d · 已售 %d · 收入 %s"%[m.stock,m.sold,cash(m.revenue)],24,127,717,51,20,TEXT,true)
+            txt(right,"狀態 · "+("販售中" if m.active else "已停止"),24,183,717,40,19,MINT)
+            input(right,listing_price,"新售價",24,236,370,50,listing_price_text,4)
+            btn(right,"更新售價",407,236,333,50,biz_reprice,Q,GOLD,20)
+            btn(right,"停止販售",24,315,717,54,biz_stop,Q,ROSE,20)
+        txt(right,"銷售收入扣除 20% 藝人分潤。停止販售後保留庫存紀錄。",24,397,717,69,18,MUTED,false,LEFT,true)
+    else:
+        txt(left,"最近活動",24,15,700,50,26,GOLD,true)
+        if S.biz.history.is_empty():txt(left,"完成活動後會顯示成果。",24,80,700,60,21,MUTED)
+        for i in mini(7,S.biz.history.size()):
+            var h=S.biz.history[i]
+            txt(left,"第 %d 天 · %s · %d 人次 · 評價 %d"%[h.day,Business.KINDS[int(h.kind)],h.audience,h.score],24,73+i*53,710,45,19,TEXT)
+        txt(right,"收入與支出",24,15,700,50,26,GOLD,true)
+        txt(right,"活動與周邊的每日收入、分潤及預算記錄於公司日誌的財務報表。",24,80,713,100,21,MUTED,false,LEFT,true)
+        btn(right,"查看公司報表",24,202,715,56,goto.bind(5),Q,MINT,21)

@@ -121,6 +121,9 @@ static func accept(g,id):
         if (o.person in j.members or o.person==j.partner) and lo<int(j.end) and hi>int(j.start):return g.fail("典禮與工作檔期衝突")
     for t in g.s.clock.training:
         if o.person in t.members and lo<int(t.end) and hi>int(t.start):return g.fail("典禮與練習檔期衝突")
+    for p in g.s.projects:
+        for t in p.steps:
+            if t.state=="running" and t.who==o.person and lo<int(t.end) and hi>int(t.get("start",0)):return g.fail("典禮與製作檔期衝突")
     # Only one engagement per person per ceremony.
     for other in g.s.showbiz.offers:
         if other.person==o.person and other.series==o.series and other.due==o.due and other.status in ["booked","done"]:return g.fail("已安排此典禮")

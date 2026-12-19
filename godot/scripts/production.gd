@@ -1,4 +1,5 @@
 extends RefCounted
+const Business=preload("res://scripts/business.gd")
 const Archive=preload("res://scripts/career_archive.gd")
 # Persistent production systems. All mutations use the studio's seeded RNG and ledger.
 
@@ -272,7 +273,7 @@ static func group_reason(g,index,action):
         if why!="":return g.label(g.person(id))+" 目前無法安排行程"
     if action=="practice" and g.person(group.members[0]).used==g.s.day:return "今天已排練"
     if action=="practice" and not g.settling and g.s.funds<12000:return "需要 $12,000 排練費"
-    if action=="practice" and group.cohesion>=100:return "默契已滿"
+    if action=="practice" and Business.chemistry(group).values().all(func(n):return n>=100):return "默契已滿"
     return ""
 
 static func group_signing(size):
@@ -285,7 +286,7 @@ static func group_action(g,index,practice,contract={}):
         var members=g.s.meta.groups[index].members
         for id in members:
             if g.person(id).used==g.s.day:return g.fail("今天已有行程")
-        return g.Schedule.train(g,members,0,g.s.meta.groups[index].name)
+        return g.Schedule.train(g,members,[0,1,5][clampi(int(contract.get("focus",0)),0,2)],g.s.meta.groups[index].name,int(contract.get("focus",0)))
     if not g.settling and index>=0 and index<g.s.meta.groups.size():
         for id in g.s.meta.groups[index].members:
             if g.person(id).used==g.s.day:return g.fail("今天已有行程")
@@ -293,6 +294,7 @@ static func group_action(g,index,practice,contract={}):
     if why!="":return g.fail(why)
     var group=g.s.meta.groups[index]
     var sum=0
+    var focus=clampi(int(contract.get("focus",0)),0,2)
     for id in group.members:
         var a=g.person(id)
         sum+=g.score(a,0)
@@ -302,14 +304,17 @@ static func group_action(g,index,practice,contract={}):
         a.fatigue=mini(100,a.fatigue+(15 if practice else 25))
         a.mood=mini(100,a.mood+2)
         a.xp[0]+=5 if practice else 18
-        g.gain_skill(a,0,18 if practice else 24)
-        g.gain_skill(a,1,8 if practice else 12)
+        if practice:
+            g.gain_skill(a,[0,1,5][focus],18)
+        else:
+            g.gain_skill(a,0,24)
+            g.gain_skill(a,1,12)
     if practice:
         for id in group.members:
             g.person(id).training_count+=1
             g.Talent.professional_gain(g.person(id),5)
-        group.cohesion=mini(100,group.cohesion+12)
-        g.logit("團體排練完成",group.name+" 默契提升",0)
+        Business.improve(group,focus,12)
+        g.logit("團體排練完成",group.name+" · "+Business.FOCUS[focus]+" 默契提升",0)
         mark(g,"trained")
         return g.good("團體排練完成，默契 +12")
     var avg=sum/float(group.members.size())
@@ -321,7 +326,7 @@ static func group_action(g,index,practice,contract={}):
     var fans=roundi(review*group.members.size()*3)
     group.shows+=1
     group.fans+=fans
-    group.cohesion=mini(100,group.cohesion+4)
+    Business.improve(group,2,4)
     for id in group.members:
         var a=g.person(id)
         var share=int(fans/group.members.size())
@@ -417,6 +422,10 @@ static func valid(m,g,x):
         for id in group.members:
             if not people.has(id) or people[id].kind!=3 or (people[id].role!=0 and people[id].sub!=0) or m.trainees.has(id) or used.has(id):return false
             used[id]=true
+        if group.has("chem"):
+            if not group.chem is Dictionary:return false
+            for k in Business.CHEM:
+                if not g.bounded(group.chem.get(k),0,100):return false
     for id in m.inventory:
         if item(id).is_empty() or not g.bounded(m.inventory[id],0,99):return false
     for c in m.campaigns:

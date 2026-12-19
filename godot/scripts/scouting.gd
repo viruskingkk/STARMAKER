@@ -58,6 +58,10 @@ static func find_candidates(g,place,role):
 
 # A saved candidate remains visible while the market and competing agencies keep moving.
 static func shortlist(g,id,save=true):
+    if not save:
+        if not g.s.scouting.shortlist.has(id):return g.fail("此人不在人才庫")
+        g.s.scouting.shortlist.erase(id)
+        return g.good("已移出人才庫")
     var a=g.person(id)
     if a.is_empty() or a.kind==3 or stage(g,id)==0:return g.fail("請選擇已發現的非旗下藝人")
     if save:

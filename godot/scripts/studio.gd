@@ -21,6 +21,7 @@ const Awards=preload("res://scripts/awards.gd")
 const Showbiz=preload("res://scripts/showbiz.gd")
 const Catalog=preload("res://scripts/project_catalog.gd")
 const Finance=preload("res://scripts/finance.gd")
+const Business=preload("res://scripts/business.gd")
 const Projects=preload("res://scripts/projects.gd")
 const Archive=preload("res://scripts/career_archive.gd")
 var settling=false
@@ -53,7 +54,7 @@ func enrich(p):
     return p
 
 func reset():
-    s = {"v":8,"finance":Finance.fresh(),"archive":[],"showbiz":Showbiz.fresh(),"scouting":Scout.fresh(),"founder":{"id":"","name":"","company":"星途經紀公司","mode":""},"awards":Awards.fresh(),"clock":Schedule.fresh(),"projects":[],"meta":Production.fresh(),"day":1,"funds":1500000,"rep":0,"rooms":[1,1,1,0,0,0],"people":{},"log":[],"balance":[],"serial":1,"done":[],"deals":0,"scouts":0,"sound":true,"seed":3536}
+    s = {"v":8,"finance":Finance.fresh(),"archive":[],"showbiz":Showbiz.fresh(),"scouting":Scout.fresh(),"founder":{"id":"","name":"","company":"星途經紀公司","mode":""},"awards":Awards.fresh(),"clock":Schedule.fresh(),"projects":[],"biz":Business.fresh(),"meta":Production.fresh(),"day":1,"funds":1500000,"rep":0,"rooms":[1,1,1,0,0,0],"people":{},"log":[],"balance":[],"serial":1,"done":[],"deals":0,"scouts":0,"sound":true,"seed":3536}
     for src in catalog.artists:
         var a = src.duplicate(true)
         for k in a.keys():
@@ -422,6 +423,7 @@ func advance_day(count=1):
                 a.fatigue=maxi(0,a.fatigue-12)
         if (s.day-1)%7==0:
             logit("週結算","租金、員工薪資及設施維護",-weekly())
+        Business.day(self)
         Production.tick(self)
         Scout.tick(self)
         Awards.tick(self)
@@ -578,7 +580,7 @@ func valid3(x):
     if not x.founder is Dictionary or not typed(x.founder,{"id":"","name":"","company":"","mode":""}):return false
     if x.founder.company.length()>24 or x.founder.name.length()>24 or x.founder.mode not in ["","custom","preset"]:return false
     if x.founder.id!="" and (x.founder.id!="BOSS" or not x.people.has("BOSS") or x.people.BOSS.kind!=3):return false
-    return count>=1 and count<=MAX_PEOPLE+1 and not x.people.has("U"+str(x.serial)) and Production.valid(x.meta,self,x) and Schedule.valid(x.clock,self,x) and Awards.valid(x.awards,self,x) and Scout.valid(x.get("scouting"),self,x) and Showbiz.valid(x.get("showbiz"),self,x) and Finance.valid(x.get("finance"),self,x) and Archive.valid(x.get("archive"),self,x) and Projects.valid(x.get("projects"),self,x)
+    return count>=1 and count<=MAX_PEOPLE+1 and not x.people.has("U"+str(x.serial)) and Production.valid(x.meta,self,x) and Schedule.valid(x.clock,self,x) and Awards.valid(x.awards,self,x) and Scout.valid(x.get("scouting"),self,x) and Showbiz.valid(x.get("showbiz"),self,x) and Finance.valid(x.get("finance"),self,x) and Archive.valid(x.get("archive"),self,x) and Projects.valid(x.get("projects"),self,x) and Business.valid(x.get("biz"),self,x)
 
 func restore_data(raw):
     if not raw is String or raw.length()>5000000: return false
@@ -624,6 +626,7 @@ func restore_data(raw):
                     x.people[id].agency=x.founder.company
                     count+=1
         x["v"]=8
+    if x.get("v",0)==8 and not x.has("biz"):x["biz"]=Business.fresh()
     if x.get("v",0)==8 and not x.has("projects"):x["projects"]=[] 
     if x.get("v",0)==8 and x.get("clock") is Dictionary and not x.clock.has("advance_target"):x.clock["advance_target"]=0
     if x.get("v",0)==8 and not x.has("finance"):x["finance"]=Finance.recover(x.get("log",[]),int(x.get("day",1)))

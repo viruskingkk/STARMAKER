@@ -6,6 +6,7 @@ const VENUES=[0,1,2,3]
 # Production commitments measured in half-day-style game shifts, three per day.
 const Showbiz=preload("res://scripts/showbiz.gd")
 const Catalog=preload("res://scripts/project_catalog.gd")
+const Business=preload("res://scripts/business.gd")
 const Projects=preload("res://scripts/projects.gd")
 const Jobs=preload("res://scripts/career_jobs.gd")
 const MAX_DURATION=135
@@ -57,7 +58,8 @@ static func activity(g,id):
             if j.has("project"):
                 var choice=Catalog.pick(int(j.role),int(j.tier),int(j.project))
                 if not choice.is_empty():label=choice.task
-            if j.group!="":label="團體演出"
+            if j.has("biz"):label=Business.KINDS[int(j.biz)]
+            elif j.group!="":label="團體演出"
             elif j.venue==4:label="舞台演出"
             return {"label":"正在"+label+"中","left":remaining(j,g.s.clock.tick),"type":"work"}
     return {"label":"可安排","left":"","type":"idle"}
@@ -72,13 +74,14 @@ static func rest(g,id):
     g.logit("安排休息",g.label(g.person(id))+" 正在休息",0)
     return g.good("已安排休息，今日結束後恢復體力")
 
-static func train(g,members,skill,group=""):
+static func train(g,members,skill,group="",focus=0):
     for id in members:
         if occupied(g,id) or Showbiz.conflict(g,id,int(g.s.clock.tick),int(g.s.clock.tick)+3-int(g.s.clock.tick)%3):return g.fail("藝人已有排程")
     var fee=12000 if group!="" else 6000
     if g.s.funds<fee:return g.fail("資金不足")
     var tick=int(g.s.clock.tick)
     var t={"members":members.duplicate(),"skill":skill,"group":group,"start":tick,"end":tick+3-tick%3}
+    if group!="":t["focus"]=focus
     g.s.clock.training.append(t)
     g.logit("安排練習",group if group!="" else g.label(g.person(members[0]))+" · "+g.SKILLS[skill],-fee)
     return g.good("已安排練習，完成前無法接工作")
@@ -144,7 +147,7 @@ static func step(g):
         if t.get("rest",false):g.finish_rest(t.members[0])
         elif t.group!="":
             for i in g.s.meta.groups.size():
-                if g.s.meta.groups[i].name==t.group:g.Production.group_action(g,i,true)
+                if g.s.meta.groups[i].name==t.group:g.Production.group_action(g,i,true,{"focus":int(t.get("focus",0))})
         else:g.finish_training(t.members[0],int(t.skill))
         g.settling=false
     var remaining=[]
@@ -156,7 +159,8 @@ static func step(g):
     for j in completed:
         g.settling=true
         var r={}
-        if j.group!="":
+        if j.has("biz"):r=g.Business.finish(g,j)
+        elif j.group!="":
             var ix=-1
             for i in g.s.meta.groups.size():
                 if g.s.meta.groups[i].name==j.group:ix=i
@@ -164,7 +168,7 @@ static func step(g):
         else:r=g.perform(j.members[0],j.role,j.tier,j.partner,j)
         g.settling=false
         if r.get("ok",false):
-            g.Awards.record(g,j,r)
+            if not j.has("biz"):g.Awards.record(g,j,r)
             g.s.clock.history.push_front({"job":j,"result":r,"day":g.s.day})
         else:
             if j.fee>0:g.logit("合作退款","通告取消，退回預付費",j.fee)
@@ -194,6 +198,7 @@ static func valid(c,g,x):
             used[id]=true
         if j.partner!="" and (not x.people.has(j.partner) or used.has(j.partner)):return false
         if j.partner!="":used[j.partner]=true
+        if j.has("biz") and not g.bounded(j.biz,0,Business.KINDS.size()-1):return false
         if j.has("signing") and not g.bounded(j.signing,0,10000000):return false
     for t in c.training:
         if not t is Dictionary or not t.get("members") is Array or t.members.is_empty() or t.members.size()>5:return false
