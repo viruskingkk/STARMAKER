@@ -63,8 +63,8 @@ func _initialize():
     advance(d,9)
     check(d.person("S01").skill_xp[0]+d.person("S01").stats[0]*100>xp,"delegation gains")
     check(not d.s.delegations.has("S01"),"delegation ends")
-    check(Music.NAMES.size()==20,"twenty titles")
-    for i in 20:
+    check(Music.NAMES.size()==32,"32 titles")
+    for i in Music.NAMES.size():
         check(ResourceLoader.exists("res://audio/songs/song_%02d.ogg"%i),"audio "+str(i))
     print("EXPANSION TESTS %d / %d passed"%[total-failed,total])
     quit(1 if failed else 0)

@@ -20,6 +20,7 @@ const Schedule=preload("res://scripts/schedule.gd")
 const Awards=preload("res://scripts/awards.gd")
 const Showbiz=preload("res://scripts/showbiz.gd")
 const Catalog=preload("res://scripts/project_catalog.gd")
+const Fans=preload("res://scripts/fan_stats.gd")
 const Finance=preload("res://scripts/finance.gd")
 const Business=preload("res://scripts/business.gd")
 const Projects=preload("res://scripts/projects.gd")
@@ -59,7 +60,7 @@ func enrich(p):
 
 func reset():
     preview_queue.clear()
-    s = {"press":[],"delegations":{},"v":8,"finance":Finance.fresh(),"archive":[],"showbiz":Showbiz.fresh(),"scouting":Scout.fresh(),"founder":{"id":"","name":"","company":"星途經紀公司","mode":""},"awards":Awards.fresh(),"clock":Schedule.fresh(),"projects":[],"biz":Business.fresh(),"meta":Production.fresh(),"day":1,"funds":1500000,"rep":0,"rooms":[1,1,1,0,0,0],"people":{},"log":[],"balance":[],"serial":1,"done":[],"deals":0,"scouts":0,"sound":true,"seed":3536}
+    s = {"fan_stats":[],"press":[],"delegations":{},"v":8,"finance":Finance.fresh(),"archive":[],"showbiz":Showbiz.fresh(),"scouting":Scout.fresh(),"founder":{"id":"","name":"","company":"星途經紀公司","mode":""},"awards":Awards.fresh(),"clock":Schedule.fresh(),"projects":[],"biz":Business.fresh(),"meta":Production.fresh(),"day":1,"funds":1500000,"rep":0,"rooms":[1,1,1,0,0,0],"people":{},"log":[],"balance":[],"serial":1,"done":[],"deals":0,"scouts":0,"sound":true,"seed":3536}
     for src in catalog.artists:
         var a = src.duplicate(true)
         for k in a.keys():
@@ -100,6 +101,7 @@ func roll(bound):
 
 func logit(kind,detail,delta):
     s.funds+=delta
+    Fans.snapshot(self)
     Finance.record(s.finance,s.day,kind,delta)
     s.log.push_front({"day":s.day,"type":kind,"text":detail,"money":delta,"balance":s.funds})
     if s.log.size()>150: s.log.pop_back()
@@ -410,6 +412,7 @@ func advance_day(count=1):
     if not s.meta.pending.is_empty():return fail("請先處理隨機事件")
     var progressed=0
     for j in count:
+        Fans.snapshot(self)
         s.day+=1
         progressed+=1
         for a in own():
@@ -431,6 +434,7 @@ func advance_day(count=1):
         Contracts.tick(self)
         Awards.tick(self)
         Showbiz.tick(self)
+        Fans.snapshot(self)
         s.balance.append(s.funds)
         if s.balance.size()>42: s.balance.pop_front()
         if not s.meta.pending.is_empty():break
@@ -547,6 +551,7 @@ func typed(x,base):
 func valid3(x):
     if not Delegation.valid(x.get("delegations"),self,x):return false
     if not typed(x,s): return false
+    if not Fans.valid(x.get("fan_stats"),self,x):return false
     if x.day<1 or x.serial<1 or x.people.size()>250 or x.rooms.size()!=6 or x.balance.size()>42 or x.log.size()>150: return false
     for j in 6:
         if not bounded(x.rooms[j],0,3): return false
@@ -641,6 +646,7 @@ func restore_data(raw):
             var a=x.people[original.id]
             if a is Dictionary and not a.has("prior_works"):
                 a["prior_works"]=Archive.prior(original)
+    if x.get("v",0)==8 and not x.has("fan_stats"):x["fan_stats"]=[]
     if x.get("v",0)==8 and not x.has("press"):x["press"]=[]
     if x.get("v",0)==8 and not x.has("delegations"):x["delegations"]={}
     if x.get("v",0)==8 and not x.has("biz"):x["biz"]=Business.fresh()
@@ -671,7 +677,19 @@ func restore_data(raw):
                 Talent.initialize(a)
     if x.get("v",0)!=8 or not valid3(x): return false
     Awards.normalize(x.awards)
+    # Older saves did not retain track IDs or the origin of pre-contract credits.
+    for row in x.archive:
+        if not row is Dictionary:continue
+        if int(row.get("role",-1))==0 and not row.has("tracks"):
+            var album=false
+            for p in x.projects:
+                if p is Dictionary and p.get("owner")==row.get("person") and p.get("type")==1 and "《"+str(p.get("title",""))+"》"==row.get("title"):album=true
+            row["tracks"]=Projects.Music.tracks_for(str(row.get("title","")),album)
+        var a=x.people.get(row.get("person"),{})
+        if a is Dictionary and (a.get("kind",3)!=3 or (a.get("deal") is Dictionary and int(row.get("day",1))<int(a.deal.get("start",1)))):
+            row["external"]=true
     s=x
+    Fans.snapshot(self)
     return true
 
 func migrate(x):

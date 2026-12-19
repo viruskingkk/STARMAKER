@@ -1,11 +1,16 @@
 extends RefCounted
 const LIMIT=2000
+const Music=preload("res://scripts/music_catalog.gd")
 static func compact(id,r):
     var row={"person":str(id),"day":int(r.get("day",1)),"role":int(r.get("role",0)),"title":str(r.get("msg","作品")),"score":int(r.get("score",0)),"pay":int(r.get("pay",0)),"fans":int(r.get("fans",0)),"metric":str(r.get("metric_name","")),"value":float(r.get("metric_value",0)),"unit":str(r.get("metric_unit",""))}
+    if int(row.role)==0:
+        row["tracks"]=r.get("tracks",Music.tracks_for(row.title)).duplicate()
+    if r.has("external"):row["external"]=bool(r.external)
     if r.has("scene"):row["scene"]=str(r.scene)
     return row
 static func record(g,id,r):
     var row=compact(id,r)
+    if not g.person(id).is_empty() and g.person(id).kind!=3:row["external"]=true
     g.s.archive.push_front(row)
     if not g.person(id).is_empty() and g.person(id).kind==3:
         var duplicate=false
@@ -66,6 +71,11 @@ static func valid(rows,g,x):
         for k in ["metric","unit"]:
             if not r.get(k) is String or r[k].length()>30:return false
         if r.has("scene") and (not r.scene is String or r.scene not in ["fan","concert"]):return false
+        if r.has("tracks"):
+            if not r.tracks is Array or r.tracks.size()<1 or r.tracks.size()>2:return false
+            for track in r.tracks:
+                if not g.bounded(track,0,Music.NAMES.size()-1):return false
+        if r.has("external") and not r.external is bool:return false
         if r.has("merch"):
             if not r.merch is Dictionary:return false
             for k in ["sold","revenue","cost","royalty","net"]:

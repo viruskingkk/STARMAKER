@@ -14,6 +14,8 @@ const Projects=preload("res://scripts/projects.gd")
 const Catalog=preload("res://scripts/project_catalog.gd")
 const Finance=preload("res://scripts/finance.gd")
 const Archive=preload("res://scripts/career_archive.gd")
+const WorkCategories=preload("res://scripts/work_categories.gd")
+const FanChart=preload("res://scripts/fan_chart.gd")
 const MusicCatalog=preload("res://scripts/music_catalog.gd")
 const CeremonyFX=preload("res://scripts/ceremony_fx.gd")
 const STAGES=[preload("res://art/ceremony_0.png"),preload("res://art/ceremony_1.png"),preload("res://art/ceremony_2.png"),preload("res://art/ceremony_3.png"),preload("res://art/ceremony_4.png"),preload("res://art/ceremony_5.png"),preload("res://art/ceremony_6.png"),preload("res://art/ceremony_7.png"),preload("res://art/ceremony_8.png"),preload("res://art/ceremony_9.png"),preload("res://art/ceremony_10.png"),preload("res://art/ceremony_11.png")]
@@ -115,6 +117,9 @@ var sound=AudioStreamPlayer.new()
 var replay_audio=AudioStreamPlayer.new()
 var replay_duration=16.0
 var replay_track=0
+var library_track=0
+var library_return=""
+var linked_work_index=0
 var replay_return="archive"
 var replay_library=false
 var replay_auto=false
@@ -1677,7 +1682,7 @@ func modal():
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
             txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.13     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"STARMAKER    /    0.8.14     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
@@ -1831,9 +1836,9 @@ func _exit_tree():
 
 func exp_center():
     section("企劃中心","任務、歌唱團體、練習生、宣傳與事件紀錄")
-    btn(ui,"音樂試聽 · 20 首",1300,110,268,48,open_music_library,Q,MINT,19)
-    for i in 8:
-        btn(ui,["任務","歌唱團體","練習生","商店","事件簿","作品製作","粉絲商務","發布會"][i],28+i*193,170,183,52,exp_tab_set.bind(i),GOLD if i==exp_tab else Q,INK if i==exp_tab else TEXT,21)
+    btn(ui,"音樂試聽 · %d 首"%MusicCatalog.NAMES.size(),1300,110,268,48,open_music_library,Q,MINT,19)
+    for i in 9:
+        btn(ui,["任務","歌唱團體","練習生","商店","事件簿","作品製作","粉絲商務","發布會","粉絲數據"][i],28+i*172,170,162,52,exp_tab_set.bind(i),GOLD if i==exp_tab else Q,INK if i==exp_tab else TEXT,21)
     match exp_tab:
         0:exp_tasks()
         1:exp_groups()
@@ -1843,6 +1848,55 @@ func exp_center():
         5:project_center()
         6:business_center()
         7:press_center()
+        8:fan_center()
+
+var fan_person=0
+var fan_period=1
+const FAN_PERIODS=[7,30,90,365]
+func fan_select(i):
+    fan_person=i
+    render()
+func fan_period_set(i):
+    fan_period=i
+    render()
+func fan_center():
+    Model.Fans.snapshot(model)
+    var people=model.own()
+    fan_person=clampi(fan_person,0,people.size())
+    var ids=[""]
+    var names=["公司合計"]
+    for a in people:
+        ids.append(str(a.id))
+        names.append(model.label(a))
+    var id=ids[fan_person]
+    var series=Model.Fans.series(model,id,FAN_PERIODS[fan_period])
+    var total=model.total_fans() if id=="" else int(model.person(id).fans)
+    var left=box(ui,28,239,1014,546,P,20,LINE)
+    txt(left,"粉絲成長趨勢",23,12,600,48,26,GOLD,true)
+    for i in 4:
+        btn(left,str(FAN_PERIODS[i])+" 天",23+i*242,67,229,44,fan_period_set.bind(i),GOLD if fan_period==i else Q,INK if fan_period==i else TEXT,19)
+    var chart=FanChart.new()
+    chart.points=series
+    put(left,chart,32,153,947,300)
+    if series.is_empty():txt(left,"尚無歷史資料",30,245,900,50,20,MUTED,false,CENTER)
+    else:
+        var vals=series.map(func(p):return int(p.value))
+        txt(left,"最高 "+number(vals.max()),32,116,430,31,17,MUTED)
+        txt(left,"最低 "+number(vals.min()),530,116,450,31,17,MUTED,false,RIGHT)
+        txt(left,"第 %d 天 — 第 %d 天"%[series[0].day,series.back().day],32,461,947,37,18,MUTED,false,CENTER)
+    txt(left,"資料依遊戲日記錄，簽約與離社也會影響公司合計。",23,506,962,32,17,MUTED)
+    var right=box(ui,1063,239,510,546,P,20,LINE)
+    select_field(right,names,fan_person,22,19,466,49,fan_select)
+    txt(right,"目前粉絲",22,78,466,40,19,MUTED)
+    txt(right,number(total),22,115,466,57,32,GOLD,true)
+    var diff="尚無前期資料" if series.size()<2 else ("期間變化 "+("%+d"%(total-int(series[0].value))))
+    txt(right,diff,22,176,466,43,19,MINT,true)
+    txt(right,"旗下人氣排行",22,226,466,42,22,TEXT,true)
+    var ranked=people.duplicate()
+    ranked.sort_custom(func(a,b):return int(a.fans)>int(b.fans))
+    for i in mini(5,ranked.size()):
+        txt(right,"%d. %s"%[i+1,model.label(ranked[i])],22,273+i*49,245,44,19,TEXT)
+        txt(right,number(ranked[i].fans),267,273+i*49,221,44,19,MINT,false,RIGHT)
 
 func exp_tab_set(i):
     group_edit=false
@@ -3015,7 +3069,7 @@ func archive_view():
     var pages=maxi(1,ceili(rows.size()/6.0))
     archive_page=clampi(archive_page,0,pages-1)
     section("作品與成績",model.label(a)+"  ·  已記錄 %d 件作品"%rows.size())
-    btn(ui,"音樂試聽 · 20 首",1080,113,240,49,open_music_library,Q,MINT,19)
+    btn(ui,"音樂試聽 · %d 首"%MusicCatalog.NAMES.size(),1080,113,240,49,open_music_library,Q,MINT,19)
     btn(ui,"‹ 返回藝人檔案",1338,113,230,49,close_archive,Q,TEXT,19)
     var p=box(ui,27,179,1546,605,P,20,LINE)
     if rows.is_empty():
@@ -3031,7 +3085,11 @@ func archive_view():
         var metric=" · "+r.metric+" "+value_text+r.unit if r.metric!="" else ""
         txt(row,"評分 %d"%r.score+metric,710,8,380,60,18,MINT,true)
         txt(row,"歷史作品" if r.get("prior",false) else cash(r.pay),1090,8,205,60,20,GOLD,true,RIGHT)
-        btn(row,"觀看作品 ▶",1311,15,177,48,open_replay.bind(r),P,GOLD,18)
+        var external=r.get("prior",false) or r.get("external",false)
+        if not external:
+            btn(row,"觀看作品 ▶",1311,15,177,48,open_replay.bind(r),P,GOLD,18)
+        else:
+            txt(row,"加盟前紀錄",1305,15,180,48,17,MUTED,false,CENTER)
     btn(p,"‹",23,548,80,44,archive_turn.bind(archive_page-1) if archive_page>0 else Callable(),Q,GOLD)
     txt(p,"%d / %d"%[archive_page+1,pages],111,548,150,44,19,TEXT,true,CENTER)
     btn(p,"›",268,548,80,44,archive_turn.bind(archive_page+1) if archive_page+1<pages else Callable(),Q,GOLD)
@@ -3110,12 +3168,14 @@ func journal():
     btn(right,"›",268,548,80,44,finance_page.bind(fin_page+1) if fin_page+1<pages else Callable(),Q,GOLD)
 
 # Independent production planning
+var prod_genre=0
 var prod_titles=[]
 var prod_ids=[]
 var prod_helpers_ids=[]
 
 func go_projects(role=0):
     prod_type=[0,2,3,4][clampi(role,0,3)]
+    prod_genre=0
     prod_id=-1
     prod_title=0
     prod_owner=0
@@ -3177,8 +3237,14 @@ func major_step(p):
 
 func prod_change_type(i):
     prod_type=i
+    prod_genre=0
     prod_title=0
     prod_owner=0
+    render()
+
+func prod_change_genre(i):
+    prod_genre=i
+    prod_title=0
     render()
 
 func prod_change_title(i):
@@ -3233,24 +3299,26 @@ func project_center():
     if not prod_ids.has(prod_id):prod_id=-1
     select_field(left,existing,prod_ids.find(prod_id)+1,20,16,470,52,prod_select)
     if prod_id<0:
-        txt(left,"新作品",21,80,465,42,24,GOLD,true)
-        txt(left,"作品類型",21,129,465,34,18,MUTED)
-        select_field(left,Projects.TYPES,prod_type,21,164,468,51,prod_change_type)
-        prod_titles=Projects.TITLES[prod_type].filter(func(t):return not S.projects.any(func(p):return p.type==prod_type and p.title==t))
+        txt(left,"大項 · 作品類型",21,78,465,30,18,MUTED)
+        select_field(left,Projects.TYPES,prod_type,21,109,468,48,prod_change_type)
+        txt(left,"中項 · 類型風格",21,164,465,30,18,MUTED)
+        select_field(left,WorkCategories.GENRES[prod_type],prod_genre,21,195,468,48,prod_change_genre)
+        prod_titles=WorkCategories.titles(prod_type,Projects.TITLES[prod_type],prod_genre).filter(func(t):return not S.projects.any(func(p):return p.type==prod_type and p.title==t))
         prod_title=clampi(prod_title,0,maxi(0,prod_titles.size()-1))
-        txt(left,"作品名稱",21,225,465,33,18,MUTED)
+        txt(left,"小項 · 作品名稱",21,250,465,30,18,MUTED)
         if not prod_titles.is_empty():
-            select_field(left,prod_titles,prod_title,21,258,468,51,prod_change_title)
+            select_field(left,prod_titles,prod_title,21,281,468,48,prod_change_title)
+        else:txt(left,"此類型作品已建立",21,281,468,48,19,ROSE)
         prod_owners=[]
         for a in model.own():
             if not S.meta.trainees.has(a.id) and (a.role==Projects.ROLES[prod_type] or a.sub==Projects.ROLES[prod_type]):
                 prod_owners.append(a.id)
         prod_owner=clampi(prod_owner,0,maxi(0,prod_owners.size()-1))
-        txt(left,"主藝人",21,320,465,33,18,MUTED)
+        txt(left,"主藝人",21,336,465,30,18,MUTED)
         if not prod_owners.is_empty():
-            select_field(left,prod_owners.map(func(id):return model.label(model.person(id))),prod_owner,21,354,468,51,prod_change_owner)
-        else:txt(left,"沒有對應職涯的已出道藝人",21,354,468,51,19,ROSE)
-        btn(left,"建立企劃",21,456,468,62,prod_create if not prod_owners.is_empty() and not prod_titles.is_empty() else Callable(),GOLD,INK,22)
+            select_field(left,prod_owners.map(func(id):return model.label(model.person(id))),prod_owner,21,367,468,48,prod_change_owner)
+        else:txt(left,"沒有對應職涯的已出道藝人",21,367,468,48,19,ROSE)
+        btn(left,"建立企劃",21,451,468,64,prod_create if not prod_owners.is_empty() and not prod_titles.is_empty() else Callable(),GOLD,INK,22)
     else:
         var p=Projects.find(model,prod_id)
         txt(left,"《"+p.title+"》",21,85,468,66,25,GOLD,true,LEFT,true)
@@ -3375,6 +3443,11 @@ func biz_reprice():
     finish(Business.price(model,S.biz.merch[biz_listing].id,price))
 func biz_stop():
     if not S.biz.merch.is_empty():finish(Business.stop(model,S.biz.merch[biz_listing].id))
+func merch_image(parent,goods,x,y,side):
+    var tex=load("res://art/merch/goods_%d.webp"%clampi(goods,0,Business.GOODS.size()-1))
+    var img=image_at(parent,tex,x,y,side,side)
+    img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+
 func business_center():
     for i in 3:
         btn(ui,["活動與節目","周邊販售","商務紀錄"][i],28+i*516,234,500,48,biz_tab_set.bind(i),GOLD if biz_tab==i else Q,INK if biz_tab==i else TEXT,21)
@@ -3416,35 +3489,40 @@ func business_center():
                 txt(right,Business.FOCUS[i]+" "+str(chem[Business.CHEM[i]]),24,293+i*48,260,40,19,MINT,true)
                 bar(right,283,309+i*48,430,float(chem[Business.CHEM[i]])/100.0,MINT,7)
     elif biz_tab==1:
-        txt(left,"製作周邊商品",23,12,700,48,26,GOLD,true)
-        select_field(left,Business.GOODS,biz_goods,23,64,709,49,biz_goods_set)
-        btn(left,"個人",23,125,345,42,biz_mode_set.bind(false),GOLD if not biz_new_group else Q,INK if not biz_new_group else TEXT,19)
-        btn(left,"團體",383,125,349,42,biz_mode_set.bind(true),GOLD if biz_new_group else Q,INK if biz_new_group else TEXT,19)
+        txt(left,"製作周邊商品",23,12,480,48,26,GOLD,true)
+        select_field(left,Business.GOODS,biz_goods,23,64,474,49,biz_goods_set)
+        btn(left,"個人",23,125,229,42,biz_mode_set.bind(false),GOLD if not biz_new_group else Q,INK if not biz_new_group else TEXT,19)
+        btn(left,"團體",265,125,232,42,biz_mode_set.bind(true),GOLD if biz_new_group else Q,INK if biz_new_group else TEXT,19)
         if biz_new_group:
-            if not groups.is_empty():select_field(left,group_names,biz_group,23,178,709,49,biz_group_set)
-            else:txt(left,"尚無團體",23,178,700,49,20,ROSE)
+            if not groups.is_empty():select_field(left,group_names,biz_group,23,178,474,49,biz_group_set)
+            else:txt(left,"尚無團體",23,178,474,49,20,ROSE)
         else:
             biz_people=people.map(func(a):return a.id)
             biz_person=clampi(biz_person,0,maxi(0,biz_people.size()-1))
-            if not biz_people.is_empty():select_field(left,biz_people.map(func(id):return model.label(model.person(id))),biz_person,23,178,709,49,biz_person_set)
-        select_field(left,["100 件","300 件","1,000 件"],biz_qty,23,239,345,49,biz_qty_set)
-        input(left,biz_price,"售價 20–2000",383,239,349,49,biz_price_text,4)
-        txt(left,"製作成本每件 "+cash(Business.UNIT_COST[biz_goods])+" · 建議售價 "+cash(Business.PRICES[biz_goods]),23,305,709,49,19,MINT)
-        btn(left,"製作並上架",23,385,709,64,biz_produce if (not groups.is_empty() if biz_new_group else not people.is_empty()) else Callable(),GOLD,INK,23)
-        txt(right,"販售中與庫存",24,12,710,48,26,GOLD,true)
+            if not biz_people.is_empty():select_field(left,biz_people.map(func(id):return model.label(model.person(id))),biz_person,23,178,474,49,biz_person_set)
+        select_field(left,["100 件","300 件","1,000 件"],biz_qty,23,239,229,49,biz_qty_set)
+        input(left,biz_price,"售價 20–2000",265,239,232,49,biz_price_text,4)
+        merch_image(left,biz_goods,520,64,213)
+        txt(left,Business.GOODS[biz_goods],520,284,213,38,19,GOLD,true,CENTER)
+        txt(left,"每件成本 "+cash(Business.UNIT_COST[biz_goods]),23,306,474,49,19,MINT)
+        txt(left,"建議售價 "+cash(Business.PRICES[biz_goods]),23,354,474,40,18,MUTED)
+        btn(left,"製作並上架",23,410,709,64,biz_produce if (not groups.is_empty() if biz_new_group else not people.is_empty()) else Callable(),GOLD,INK,23)
+        txt(right,"販售中與庫存",24,12,470,48,26,GOLD,true)
         if S.biz.merch.is_empty():
-            txt(right,"尚未上架商品。每日依粉絲數與售價結算銷量。",24,85,710,100,21,MUTED,false,LEFT,true)
+            txt(right,"尚未上架商品。每日依粉絲數與售價結算銷量。",24,85,468,110,21,MUTED,false,LEFT,true)
         else:
             biz_listing=clampi(biz_listing,0,S.biz.merch.size()-1)
             var labels=S.biz.merch.map(func(m):return "#%d %s · %s"%[m.id,Business.GOODS[int(m.goods)],model.label(model.person(m.members[0]))])
-            select_field(right,labels,biz_listing,24,65,717,50,biz_listing_set)
+            select_field(right,labels,biz_listing,24,65,474,50,biz_listing_set)
             var m=S.biz.merch[biz_listing]
-            txt(right,"庫存 %d · 已售 %d · 收入 %s"%[m.stock,m.sold,cash(m.revenue)],24,127,717,51,20,TEXT,true)
-            txt(right,"狀態 · "+("販售中" if m.active else "已停止"),24,183,717,40,19,MINT)
-            input(right,listing_price,"新售價",24,236,370,50,listing_price_text,4)
-            btn(right,"更新售價",407,236,333,50,biz_reprice,Q,GOLD,20)
-            btn(right,"停止販售",24,315,717,54,biz_stop,Q,ROSE,20)
-        txt(right,"銷售收入扣除 20% 藝人分潤。停止販售後保留庫存紀錄。",24,397,717,69,18,MUTED,false,LEFT,true)
+            merch_image(right,int(m.goods),520,12,220)
+            txt(right,"庫存 %d · 已售 %d"%[m.stock,m.sold],24,131,474,45,20,TEXT,true)
+            txt(right,"收入 "+cash(m.revenue),24,178,474,43,20,MINT,true)
+            txt(right,"狀態 · "+("販售中" if m.active else "已停止"),24,225,474,40,19,MINT)
+            input(right,listing_price,"新售價",24,280,335,50,listing_price_text,4)
+            btn(right,"更新售價",372,280,367,50,biz_reprice,Q,GOLD,20)
+            btn(right,"停止販售",24,346,715,54,biz_stop,Q,ROSE,20)
+        txt(right,"銷售收入扣除 20% 藝人分潤。停止販售後保留庫存紀錄。",24,414,717,59,18,MUTED,false,LEFT,true)
     else:
         txt(left,"最近活動",24,15,700,50,26,GOLD,true)
         if S.biz.history.is_empty():txt(left,"完成活動後會顯示成果。",24,80,700,60,21,MUTED)
@@ -3555,9 +3633,11 @@ func delegate_view():
     txt(p,"停止委託會保留已開始的訓練。",35,459,1010,51,19,MUTED)
 
 func open_music_library():
+    if overlay!="replay":library_return=overlay
     var id=focus_id if not model.person(focus_id).is_empty() else sel
     var row={"person":id,"role":0,"title":"音樂試聽","day":S.day,"score":0,"pay":0}
     open_replay(row,true,true)
+    replay_return=library_return
 
 func open_replay(r,automatic=false,library=false):
     replay_return=overlay if automatic else "archive"
@@ -3571,7 +3651,7 @@ func open_replay(r,automatic=false,library=false):
     replay_muted=not S.sound
     var role=clampi(int(r.role),0,3)
     replay_duration=24.0 if role==0 else 16.0
-    replay_track=0 if library else posmod(hash(str(r.title)),20)
+    replay_track=library_track if library else (int(r.get("tracks",MusicCatalog.tracks_for(r.title))[0]) if role==0 else 0)
     replay_audio.stop()
     replay_audio.stream_paused=false
     replay_audio.stream=MusicCatalog.stream(replay_track) if role==0 else REPLAY_CUES[role][posmod(hash(str(r.title)),2)]
@@ -3581,6 +3661,9 @@ func open_replay(r,automatic=false,library=false):
     render()
 
 func close_replay():
+    if replay_return=="music_library":
+        open_music_library()
+        return
     replay_playing=false
     replay_audio.stop()
     replay_audio.stream_paused=false
@@ -3593,7 +3676,10 @@ func skip_replays():
     close_replay()
 
 func replay_track_set(i):
-    replay_track=clampi(i,0,19)
+    replay_track=clampi(i,0,MusicCatalog.NAMES.size()-1)
+    if replay_library:
+        library_track=replay_track
+        linked_work_index=0
     replay_audio.stop()
     replay_audio.stream_paused=false
     replay_audio.stream=MusicCatalog.stream(replay_track)
@@ -3602,6 +3688,14 @@ func replay_track_set(i):
     replay_playing=true
     replay_audio.play()
     render()
+
+func linked_work_select(i):
+    linked_work_index=i
+    render()
+
+func linked_music_work(r):
+    open_replay(r)
+    replay_return="music_library"
 
 func replay_toggle():
     if replay_playing:
@@ -3688,17 +3782,27 @@ func replay_view():
     btn(panel,"配樂關閉" if replay_muted else "配樂開啟",255,222,230,52,replay_sound_toggle,Q,MINT,20)
     var y=292
     if role==0:
-        txt(panel,"原創音樂試聽 · 20 首",25,286,460,34,19,MINT,true)
+        txt(panel,"原創音樂試聽 · %d 首"%MusicCatalog.NAMES.size() if replay_library else "關聯音軌 · "+MusicCatalog.NAMES[replay_track],25,286,460,34,19,MINT,true)
         var labels=[]
-        for i in 20:labels.append(MusicCatalog.label(i))
-        select_field(panel,labels,replay_track,25,323,460,48,replay_track_set)
+        var ids=range(MusicCatalog.NAMES.size()) if replay_library else replay_row.get("tracks",MusicCatalog.tracks_for(replay_row.title))
+        for i in ids:labels.append(MusicCatalog.label(i))
+        select_field(panel,labels,ids.find(replay_track),25,323,460,48,func(i):replay_track_set(int(ids[i])))
         y=382
-    txt(panel,"跳至片段",25,y,460,35,20,TEXT,true)
-    for i in 4:
-        btn(panel,REPLAY_SCENES[role][i],25+(i%2)*230,y+40+int(i/2)*48,220,43,replay_seek.bind(float(i)*replay_duration/4),GOLD if replay_scene==i else Q,INK if replay_scene==i else TEXT,18)
-    if not replay_library:
+    if replay_library:
+        var links=S.archive.filter(func(r):return int(r.role)==0 and not r.get("external",false) and r.get("tracks",[]).has(replay_track))
+        txt(panel,"關聯作品 · %d 件"%links.size(),25,386,460,39,20,TEXT,true)
+        if links.is_empty():
+            txt(panel,"尚無使用此音軌的自製作品",25,429,460,55,18,MUTED)
+        else:
+            linked_work_index=clampi(linked_work_index,0,links.size()-1)
+            select_field(panel,links.map(func(r):return str(r.title)+" · 第 "+str(r.day)+" 天"),linked_work_index,25,425,460,45,linked_work_select)
+            btn(panel,"觀看關聯作品 ▶",25,476,460,48,linked_music_work.bind(links[linked_work_index]),Q,GOLD,19)
+        txt(panel,"原創器樂試聽 · 選曲即播放",25,537,460,42,19,GOLD,true)
+    else:
+        txt(panel,"跳至片段",25,y,460,35,20,TEXT,true)
+        for i in 4:
+            btn(panel,REPLAY_SCENES[role][i],25+(i%2)*230,y+40+int(i/2)*48,220,43,replay_seek.bind(float(i)*replay_duration/4),GOLD if replay_scene==i else Q,INK if replay_scene==i else TEXT,18)
         txt(panel,"評分 %d  /  酬勞 %s"%[int(replay_row.score),cash(int(replay_row.pay))],25,537,460,42,19,GOLD,true)
-    else:txt(panel,"原創器樂試聽 · 選曲即播放",25,537,460,42,19,GOLD,true)
     if replay_row.has("merch"):
         txt(panel,"周邊收入 "+cash(replay_row.merch.revenue)+" · 淨利 "+cash(replay_row.merch.net),25,568,460,28,16,MINT)
 

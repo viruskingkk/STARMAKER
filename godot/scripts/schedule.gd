@@ -184,6 +184,7 @@ static func step(g):
     g.Press.tick(g)
     if g.s.clock.tick%3==0:g.Delegation.run(g)
     g.Production.event_shift(g)
+    g.Fans.snapshot(g)
     while g.s.clock.history.size()>40:g.s.clock.history.pop_back()
     return g.good("已推進至 "+SHIFTS[g.s.clock.tick%3]+("，工作已結算" if not completed.is_empty() else ""))
 
