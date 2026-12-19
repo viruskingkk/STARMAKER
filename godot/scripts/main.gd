@@ -998,13 +998,31 @@ func person_card(parent,a,x,y,w,h):
     doll(p,a,12,14,103)
     var col=[GOLD,MINT,ROSE,VIOLET][a.kind]
     txt(p,model.label(a),135,10,w-150,38,22,TEXT,true)
-    txt(p,a.region+"   ·   "+a.job,135,50,w-145,29,17,col)
+    txt(p,a.region+"   ·   "+a.job,135,45,w-145,28,17,col)
     var intel=Scout.stage(model,a.id)
-    txt(p,("情報 · "+Scout.STAGES[intel]) if intel<4 else a.specialty,135,81,w-148,27,15,MUTED)
-    var line=["簽約  "+cash(model.price(a)),"合作  "+cash(a.price),"默契 %d  ·  "%a.bond+("可轉會" if a.bond>=40 or S.day>=a.expiry else "約剩 %d 天"%(a.expiry-S.day)),"粉絲  "+number(a.fans)][a.kind]
-    if intel<3:line="天賦與報價待評估"
-    txt(p,line,135,114,w-153,30,17,TEXT,true)
-    btn(p,"",0,0,w,h,open_person.bind(a.id),Color.TRANSPARENT).tooltip_text=a.agency+"   /   "+a.name
+    if a.kind==3:
+        var st=roster_activity(a)
+        var status=txt(p,st.label,135,75,w-148,32,17,st.color,true)
+        status.tooltip_text=st.label
+        txt(p,st.detail if st.detail!="" else "粉絲  "+number(a.fans),135,111,w-148,32,16,MUTED)
+    else:
+        txt(p,("情報 · "+Scout.STAGES[intel]) if intel<4 else a.specialty,135,81,w-148,27,15,MUTED)
+        var line=["簽約  "+cash(model.price(a)),"合作  "+cash(a.price),"默契 %d  ·  "%a.bond+("可轉會" if a.bond>=40 or S.day>=a.expiry else "約剩 %d 天"%(a.expiry-S.day)),"粉絲  "+number(a.fans)][a.kind]
+        if intel<3:line="天賦與報價待評估"
+        txt(p,line,135,114,w-153,30,17,TEXT,true)
+    var hit=btn(p,"",0,0,w,h,open_person.bind(a.id),Color.TRANSPARENT)
+    hit.tooltip_text=(roster_activity(a).label+" · "+roster_activity(a).detail) if a.kind==3 else a.agency+"   /   "+a.name
+
+# Shared by roster cards and their tooltips.
+func roster_activity(a):
+    var st=Schedule.activity(model,a.id)
+    if st.type!="idle":
+        return {"label":st.label,"detail":"剩餘 "+st.left,"color":MINT if st.type=="rest" else GOLD}
+    if int(a.used)==int(S.day):
+        return {"label":"今日已完成","detail":str(a.last),"color":VIOLET}
+    var detail="粉絲  "+number(a.fans)
+    if S.delegations.has(a.id):detail="委託訓練尚餘 %d 次"%int(S.delegations[a.id].remaining)
+    return {"label":"待命中","detail":detail,"color":MINT}
 
 func draw_cards():
     if is_instance_valid(cards):cards.queue_free()
@@ -1037,7 +1055,7 @@ func pager(p,n,total,per,y,cb):
 
 func roster():
     var own=model.own()
-    section("旗下藝人     %d / 24"%own.size(),"點選藝人可查看個人作品、能力、職涯紀錄與排程")
+    section("旗下藝人     %d / 24"%own.size(),"卡片顯示目前行程與剩餘時間 · 點選查看藝人檔案")
     for i in mini(12,own.size()-roster_page*12):
         person_card(ui,own[roster_page*12+i],28+i%4*390,199+i/4*176,374,157)
     if own.size()<12:
@@ -1046,6 +1064,17 @@ func roster():
     pager(ui,roster_page,own.size(),12,735,roster_flip)
 func roster_flip(n):
     roster_page=n
+    render()
+
+func profile_turn(direction):
+    var members=model.own()
+    var ids=members.map(func(a):return a.id)
+    var ix=ids.find(focus_id)
+    if ix<0 or ids.is_empty():return
+    var next=posmod(ix+direction,ids.size())
+    focus_id=ids[next]
+    sel=focus_id
+    roster_page=next/12
     render()
 
 func back():
@@ -1061,11 +1090,20 @@ func profile():
         scout_profile(a)
         return
     var col=[GOLD,MINT,ROSE,VIOLET][a.kind]
-    if a.has("deal"):btn(ui,"合約／續約",1160,114,158,48,open_renewal,Q,MINT,18)
-    if Schedule.busy(model,a.id):btn(ui,"觀看工作現場",1330,114,239,48,watch_person.bind(a.id),Q,MINT,19)
+    var members=model.own()
+    var ix=members.map(func(member):return member.id).find(a.id)
+    if ix>=0:
+        btn(ui,"‹ 上一位",508,114,105,48,profile_turn.bind(-1) if members.size()>1 else Callable(),Q,GOLD,18)
+        txt(ui,"%d / %d"%[ix+1,members.size()],618,115,82,46,18,MUTED,true,CENTER)
+        btn(ui,"下一位 ›",704,114,105,48,profile_turn.bind(1) if members.size()>1 else Callable(),Q,GOLD,18)
     btn(ui,"‹   返回"+PAGES[page],27,113,207,49,back,Q,TEXT,19)
-    btn(ui,"姓名／藝名與資料",1100,114,218,48,open_rename,Q,VIOLET,18)
-    txt(ui,"藝人檔案     /     "+a.id,258,115,700,44,22,MUTED)
+    txt(ui,"藝人檔案  /  "+a.id,258,115,244,44,21,MUTED)
+    btn(ui,"姓名／藝名與資料",825,114,200,48,open_rename,Q,VIOLET,18)
+    if not Schedule.busy(model,a.id):btn(ui,"修改造型",1035,114,135,48,edit_person.bind(a),Q,VIOLET,18)
+    if a.has("deal"):btn(ui,"合約／續約",1180,114,160,48,open_renewal,Q,MINT,18)
+    var activity=Schedule.activity(model,a.id)
+    if activity.type in ["work","ceremony"]:btn(ui,"觀看工作現場",1350,114,218,48,watch_person.bind(a.id),Q,MINT,19)
+    elif activity.type=="production":btn(ui,"製作企劃",1350,114,218,48,go_projects.bind(a.role),Q,MINT,19)
     var card=box(ui,28,179,449,600,P,20,LINE)
     if a.face>=99 and a.face<=101:
         poster(card,a,3,4,443,591)
@@ -1121,7 +1159,6 @@ func profile():
             else:
                 txt(right,"合作會擴大曝光，也能替我方累積作品與粉絲。酬勞結算會扣除合作費。",27,448,441,110,20,MUTED,false,LEFT,true)
         3:
-            if not Schedule.busy(model,a.id):btn(ui,"修改造型",1379,114,190,48,edit_person.bind(a),Q,VIOLET,19)
             txt(right,"職涯紀錄",25,11,240,57,26,TEXT,true)
             btn(right,"全部作品",297,17,177,45,open_archive,Q,MINT,18)
             for i in 4:
@@ -1607,7 +1644,7 @@ func modal():
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
             txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.10     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"STARMAKER    /    0.8.11     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]

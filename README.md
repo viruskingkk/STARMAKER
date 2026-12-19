@@ -1,10 +1,10 @@
 # 星途製作人 STARMAKER
 
-Godot 4.8 經紀公司經營遊戲，版本 0.8.10。
+Godot 4.8 經紀公司經營遊戲，版本 0.8.11。
 
 ## Windows 與 macOS
 
-[下載桌面版](https://github.com/viruskingkk/STARMAKER/releases/tag/v0.8.10-desktop)
+[下載桌面版](https://github.com/viruskingkk/STARMAKER/releases/tag/v0.8.11-desktop)
 
 Windows 提供 x64 版，macOS 提供 Intel 與 Apple Silicon 通用版。解壓縮後執行。macOS 版本未經 Apple 公證。
 
@@ -15,6 +15,9 @@ Windows 提供 x64 版，macOS 提供 Intel 與 Apple Silicon 通用版。解壓
 首次載入需下載約 65 MB。需要支援 WebGL 2 的瀏覽器。存檔保存在瀏覽器本機，可在遊戲內匯出及匯入 JSON。
 
 ## 本版更新
+
+- 旗下藝人卡片顯示目前行程、剩餘時間、待命或今日完成狀態。
+- 藝人檔案提供上一位與下一位切換，支援跨頁循環瀏覽。
 
 - 轉會可提出簽約金與 1–5 年合約，顯示轉會費、總額與接受機率。到期可續約。
 - 團體可全員訓練、休息、演唱會、見面會及節目活動。演唱會另結算周邊收入、成本與分潤。
