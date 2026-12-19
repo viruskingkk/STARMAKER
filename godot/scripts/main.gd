@@ -13,6 +13,7 @@ const Projects=preload("res://scripts/projects.gd")
 const Catalog=preload("res://scripts/project_catalog.gd")
 const Finance=preload("res://scripts/finance.gd")
 const Archive=preload("res://scripts/career_archive.gd")
+const MusicCatalog=preload("res://scripts/music_catalog.gd")
 const CeremonyFX=preload("res://scripts/ceremony_fx.gd")
 const STAGES=[preload("res://art/ceremony_0.png"),preload("res://art/ceremony_1.png"),preload("res://art/ceremony_2.png"),preload("res://art/ceremony_3.png"),preload("res://art/ceremony_4.png"),preload("res://art/ceremony_5.png"),preload("res://art/ceremony_6.png"),preload("res://art/ceremony_7.png"),preload("res://art/ceremony_8.png"),preload("res://art/ceremony_9.png"),preload("res://art/ceremony_10.png"),preload("res://art/ceremony_11.png")]
 const VENUE_ART=[preload("res://art/venue0.png"),preload("res://art/venue1.png"),preload("res://art/venue2.png"),preload("res://art/venue3.png")]
@@ -111,6 +112,21 @@ var last_msg=0
 var music=AudioStreamPlayer.new()
 var sound=AudioStreamPlayer.new()
 var replay_audio=AudioStreamPlayer.new()
+var replay_duration=16.0
+var replay_track=0
+var replay_return="archive"
+var replay_library=false
+var replay_auto=false
+var contract_amount="10000"
+var contract_years=1
+var contract_renew=false
+var contract_summary
+var delegate_skill=0
+var delegate_sessions=1
+var delegate_id=""
+const PREVIEW_NAMES=["錄音室","電影片場","影集外景","電視台","星光舞台","粉絲見面會","大型演唱會"]
+const MALE_HAIR=["俐落短髮","側分","短鮑伯","長捲髮","雙丸子","高馬尾","低馬尾","齊瀏海","波浪長髮","層次短髮","側辮","髮髻","紋理短碎","蓬鬆飛機頭","中分窗簾","側梳漸層","自然捲","極短寸頭","斜長瀏海","油頭後梳"]
+const BASE_HAIR=["俐落短髮","側分","短鮑伯","長捲髮","雙丸子","高馬尾","低馬尾","齊瀏海","波浪長髮","層次短髮","側辮","髮髻"]
 var replay_row={}
 var replay_elapsed=0.0
 var replay_playing=false
@@ -217,14 +233,14 @@ func _ready():
 
 func _process(delta):
     if overlay=="replay" and replay_playing:
-        replay_elapsed=minf(16.0,replay_elapsed+delta)
+        replay_elapsed=minf(replay_duration,replay_elapsed+delta)
         if is_instance_valid(replay_slider):replay_slider.set_value_no_signal(replay_elapsed)
-        if is_instance_valid(replay_clock):replay_clock.text="%02d:%02d / 00:16"%[int(replay_elapsed)/60,int(replay_elapsed)%60]
-        var scene=mini(3,int(replay_elapsed/4))
+        if is_instance_valid(replay_clock):replay_clock.text="00:%02d / 00:%02d"%[int(replay_elapsed),int(replay_duration)]
+        var scene=mini(3,int(replay_elapsed/(replay_duration/4)))
         if scene!=replay_scene:
             replay_scene=scene
             render()
-        if replay_elapsed>=16:
+        if replay_elapsed>=replay_duration:
             replay_playing=false
             replay_audio.stop()
             render()
@@ -446,6 +462,10 @@ func redraw_later():
     call_deferred("render")
 func render():
     if not S.meta.pending.is_empty():overlay="event"
+    elif flow=="" and overlay!="replay" and not model.preview_queue.is_empty():
+        var next=model.preview_queue.pop_front()
+        open_replay(next,true)
+        return
     if is_instance_valid(ui):
         remove_child(ui)
         ui.queue_free()
@@ -473,6 +493,7 @@ func render():
     elif overlay=="ceremony":ceremony_view()
     elif overlay=="archive":archive_view()
     elif overlay=="replay":replay_view()
+    elif overlay=="delegate":delegate_view()
     else:
         match page:
             0:home()
@@ -538,7 +559,11 @@ func toggle_sound():
     render()
 func open_popup(code):
     handoff["return"]=overlay
-    if code=="sign":offer_premium=0
+    if code=="sign":
+        offer_premium=0
+        contract_renew=false
+        contract_years=1
+        contract_amount=str(model.Contracts.suggested(model,model.person(focus_id)))
     overlay=code
     if code in ["save","advance","guide","construct","sign","reset","import"]:
         modal()
@@ -1036,6 +1061,7 @@ func profile():
         scout_profile(a)
         return
     var col=[GOLD,MINT,ROSE,VIOLET][a.kind]
+    if a.has("deal"):btn(ui,"合約／續約",1160,114,158,48,open_renewal,Q,MINT,18)
     if Schedule.busy(model,a.id):btn(ui,"觀看工作現場",1330,114,239,48,watch_person.bind(a.id),Q,MINT,19)
     btn(ui,"‹   返回"+PAGES[page],27,113,207,49,back,Q,TEXT,19)
     btn(ui,"姓名／藝名與資料",1100,114,218,48,open_rename,Q,VIOLET,18)
@@ -1080,7 +1106,7 @@ func profile():
         1,2:
             var rival=a.kind==2
             txt(right,"轉會洽談" if rival else "共演邀約",24,14,448,51,27,TEXT,true)
-            txt(right,("合約已到期，轉會費減半" if a.expiry<=S.day else "合約到期    第 %d 天  ·  還有 %d 天"%[a.expiry,a.expiry-S.day]) if rival else "單次合作  ·  演出結束後保留原經紀約",25,69,457,35,19,col)
+            txt(right,("合約已到期，可直接提出簽約" if a.expiry<=S.day else "合約到期    第 %d 天  ·  還有 %d 天"%[a.expiry,a.expiry-S.day]) if rival else "單次合作  ·  演出結束後保留原經紀約",25,69,457,35,19,col)
             txt(right,"合作默契     %d / 100"%a.bond,25,116,277,35,20,TEXT,true)
             txt(right,"可再約" if S.day>=a.next else "第 %d 天開放"%a.next,291,116,182,35,17,MINT,false,RIGHT)
             bar(right,26,163,448,a.bond/100.0,col)
@@ -1109,8 +1135,9 @@ func profile():
                 txt(right,rec.msg,25,305+j*62,450,32,18,TEXT)
                 txt(right,"第 %d 天   %s   %s   %s"%[rec.day,rec.guest,str(rec.score)+" 分" if rec.score>0 else "",cash(rec.pay)],25,335+j*62,449,25,16,MUTED)
             txt(right,"成長潛力  "+(str(a.potential) if Talent.hidden_open(a) else "待培養解鎖"),25,501,450,43,18,MINT)
-            btn(right,"天賦突破",25,545,217,48,open_breakthrough,Q,VIOLET,19)
-            btn(right,"培訓與通告",252,545,222,48,go_work.bind(a.id),GOLD,INK,19)
+            btn(right,"天賦突破",25,545,145,48,open_breakthrough,Q,VIOLET,17)
+            btn(right,"委託訓練",177,545,141,48,open_delegate.bind(a.id),Q,MINT,17)
+            btn(right,"培訓通告",325,545,149,48,go_work.bind(a.id),GOLD,INK,17)
             if Talent.hidden_open(a):right.tooltip_text="隱藏天賦 · "+Model.SKILLS[int(a.hidden_skill)]+" 經驗加成 10%"
 
 func offer_button(p,a):
@@ -1149,6 +1176,7 @@ func activities():
     var st=Schedule.activity(model,a.id)
     txt(p,st.label+" · 剩餘 "+st.left if st.type!="idle" else ("今日 · "+a.last if a.used==S.day else "今日尚未安排行程"),22,467,369,43,18,GOLD,true,CENTER)
     btn(p,"休息中" if st.type=="rest" else ("製作企劃" if st.type=="production" else ("觀看工作現場" if st.type=="work" or st.type=="ceremony" else ("安排休息" if a.used!=S.day and st.type=="idle" else "下一天"))),21,524,370,54,go_projects.bind(0) if st.type=="production" else (watch_person.bind(a.id) if st.type=="work" or st.type=="ceremony" else (do_rest if a.used!=S.day and st.type=="idle" else next_day)),Q,MINT)
+    btn(ui,"委託訓練",48,755,370,38,open_delegate.bind(a.id),Q,VIOLET,18)
     p=box(ui,455,179,1118,247,P,20,LINE)
     txt(p,"能力訓練",22,9,315,49,23,TEXT,true)
     txt(p,"每次 $6,000 · 練習至今日結束 · 100% 提升 1 點",390,14,703,38,18,MUTED,false,RIGHT)
@@ -1352,6 +1380,8 @@ func show_result():
         var g=model.person(result.partner)
         txt(p,"與 "+g.name+" 默契提升至 "+str(g.bond),26,405,532,55,20,MINT,true,CENTER)
     else:txt(p,"已收錄到 "+result.name+" 的職涯作品中",23,405,539,55,20,MUTED,true,CENTER)
+    if result.has("merch"):
+        txt(p,"周邊 %d 件 · 收入 %s · 淨利 %s"%[result.merch.sold,cash(result.merch.revenue),cash(result.merch.net)],28,465,530,32,17,GOLD)
     btn(p,"回到邀約" if both else "回到通告",26,498,252,66,end_show,Q,TEXT,21)
     btn(p,"返回公司",295,498,263,66,goto.bind(0),GOLD,INK,21)
 
@@ -1450,7 +1480,7 @@ func creator():
         ["性別","gender",["女","男","非二元"]],["年齡","age",[]],
         ["市場","region",model.catalog.regions],["性格","trait",Model.TRAITS],
         ["主職","role",Model.ROLES],["副職","sub",["未指定"]+Model.ROLES],
-        ["髮型","hair",["俐落短髮","側分","短鮑伯","長捲髮","雙丸子","高馬尾","低馬尾","齊瀏海","波浪長髮","層次短髮","側辮","髮髻"]],
+        ["髮型","hair",MALE_HAIR if draft.gender==1 else BASE_HAIR],
         ["髮色","color",["墨黑","栗棕","蜂蜜金","櫻粉","霧藍","紫藤","莓紅"]],
         ["瞳色","eyes",["深棕","琥珀","海藍","紫羅蘭"]],["膚色","skin",["米白","暖杏","小麥","褐色","深棕"]]]
     for i in fields.size():
@@ -1496,6 +1526,7 @@ func set_choice(value,k):
     elif k=="sub":draft.sub=value-1
     else:draft[k]=value
     if draft.sub==draft.role:draft.sub=-1
+    if k=="gender" and draft.gender!=1 and draft.hair>=12:draft.hair=0
     render()
 func commit_draft():
     var r=model.custom(draft)
@@ -1562,7 +1593,7 @@ func modal():
             agree=exp_disband
             confirm_text="確認解散"
         "guide":
-            var items=[["公司","公司供練習與休息。點小人查看檔案。"],["簽約","市場新人支付簽約金即可加入，旗下最多 24 人。"],["合作","選擇我方搭檔。每次合作加 25 默契，隔天對方休息。"],["挖角","默契達 40 或約滿即可談轉會，約滿後費用減半。"],["現場","通告可能跨日，完成後結算。可觀看現場。"],["企劃","底部企劃中心可領任務、組團、簽練習生及宣傳。"]]
+            var items=[["公司","公司供練習與休息。點小人查看檔案。"],["簽約","市場新人支付簽約金即可加入，旗下最多 24 人。"],["合作","選擇我方搭檔。每次合作加 25 默契，隔天對方休息。"],["挖角","可設定簽約金與年限提出轉會。默契與聲望會影響接受機率。"],["現場","通告可能跨日，完成後結算。可觀看現場。"],["企劃","底部企劃中心可領任務、組團、簽練習生及宣傳。"]]
             for i in items.size():
                 txt(p,items[i][0],34,126+61*i,90,45,20,GOLD,true)
                 txt(p,items[i][1],132,126+61*i,608,45,19,TEXT)
@@ -1576,7 +1607,7 @@ func modal():
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
             txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.9     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"STARMAKER    /    0.8.10     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
@@ -1584,14 +1615,15 @@ func modal():
             confirm_text="推進至下一天"
         "sign":
             var a=model.person(focus_id)
-            txt(p,"邀請 "+model.label(a)+" 加入 "+S.founder.company,34,120,695,58,23,TEXT,true)
-            txt(p,"選擇簽約條件",34,191,690,40,20,MUTED)
-            for i in 3:
-                btn(p,["標準","加價 15%","加價 30%"][i],34+i*235,235,223,55,offer_set.bind(i),GOLD if offer_premium==i else Q,INK if offer_premium==i else TEXT,19)
-            txt(p,"簽約金 "+cash(Scout.quote(model,a,offer_premium))+"  ·  每週薪資 $3,800",34,307,695,51,22,MINT,true)
-            txt(p,"藝人會依公司聲望、調查進度與報價決定是否接受。",34,369,695,72,19,MUTED,false,LEFT,true)
+            txt(p,("與 " if contract_renew else "邀請 ")+model.label(a)+" 簽約",34,117,695,47,23,TEXT,true)
+            txt(p,"公司提出的簽約金",34,169,330,38,19,MUTED)
+            input(p,contract_amount,"1000–5000000",34,210,340,51,contract_amount_changed,7)
+            txt(p,"合約年限",397,169,330,38,19,MUTED)
+            select_field(p,["1 年","2 年","3 年","4 年","5 年"],contract_years-1,397,210,336,51,contract_year_changed)
+            contract_summary=txt(p,contract_summary_text(),34,278,700,140,21,MINT,false,LEFT,true)
+            txt(p,"每週薪資 $3,800。藝人依報價、年限、默契與公司聲望決定是否接受。",34,414,695,52,17,MUTED,false,LEFT,true)
             btn(p,"取消",35,481,329,71,close_popup,Q,TEXT)
-            btn(p,"提出合約",394,481,338,71,confirm_sign if S.funds>=Scout.quote(model,a,offer_premium) else Callable(),GOLD,INK)
+            btn(p,"提出合約",394,481,338,71,confirm_sign,GOLD,INK)
             return
         "construct":
             message=Model.ROOM[room_focus]+"   /   新等級 Lv."+str(S.rooms[room_focus]+1)+"\n\n"+Model.INFO[room_focus]+"\n本次支付     "+cash(model.upgrade_price(room_focus))+"\n每週維護費增加     $2,400"
@@ -1616,9 +1648,13 @@ func confirm_week():
     overlay=handoff.get("return","")
     next_day(1)
 func confirm_sign():
-    var r=model.sign(focus_id,offer_premium)
+    var amount=int(contract_amount) if contract_amount.is_valid_int() else 0
+    var r=model.sign_offer(focus_id,amount,contract_years,contract_renew)
+    if not r.ok:
+        toast(r.msg)
+        return
     overlay="profile"
-    if r.ok:sel=focus_id
+    sel=focus_id
     finish(r)
 func ask_reset():
     overlay="reset"
@@ -1724,6 +1760,7 @@ func _exit_tree():
 
 func exp_center():
     section("企劃中心","任務、歌唱團體、練習生、宣傳與事件紀錄")
+    btn(ui,"音樂試聽 · 20 首",1300,110,268,48,open_music_library,Q,MINT,19)
     for i in 7:
         btn(ui,["任務","歌唱團體","練習生","商店","事件簿","作品製作","粉絲商務"][i],28+i*221,170,211,52,exp_tab_set.bind(i),GOLD if i==exp_tab else Q,INK if i==exp_tab else TEXT,22)
     match exp_tab:
@@ -1847,9 +1884,10 @@ func exp_groups():
         select_field(side,Business.FOCUS,group_focus,22,264,480,46,group_focus_set)
         var why=Prod.group_reason(model,exp_group,"practice")
         btn(side,"全員訓練 · $12,000",22,318,480,48,exp_group_action.bind(true) if why=="" else Callable(),Q,TEXT,20)
-        btn(side,"團體活動與通告",22,374,480,48,go_group_business,GOLD,INK,20)
-        btn(side,"原有團體演出",22,430,480,45,exp_group_action.bind(false),Q,MINT,19)
-        btn(side,"解散團體",22,481,480,49,exp_disband_ask,Q,ROSE,19)
+        btn(side,"團體活動與通告",22,370,480,40,go_group_business,GOLD,INK,18)
+        btn(side,"團體演唱會",22,415,235,40,exp_group_action.bind(false),Q,MINT,18)
+        btn(side,"全員休息",267,415,235,40,group_rest_action,Q,MINT,18)
+        btn(side,"解散團體",22,463,480,50,exp_disband_ask,Q,ROSE,19)
 
 func group_focus_set(i):
     group_focus=i
@@ -1904,7 +1942,7 @@ func exp_group_show():
     section("團體演出","星光舞台  ·  第 %d 天"%S.day)
     var p=box(ui,28,179,1048,601,P,20,LINE)
     p.clip_contents=true
-    room_pic(p,5,0,0,1048,601)
+    venue_image(p,false,0,0,1048,601)
     var fx=FX.new()
     fx.kind=0
     put(p,fx,0,0,1048,601)
@@ -2165,15 +2203,18 @@ func work_sites():
     stage.clip_contents=true
     if j.is_empty():
         if preview_venue<4:image_at(stage,VENUE_ART[preview_venue],8,8,1130,590)
-        else:room_pic(stage,5,8,8,1130,590)
+        elif preview_venue==4:room_pic(stage,5,8,8,1130,590)
+        else:venue_image(stage,preview_venue==5,8,8,1130,590)
         var shade=box(stage,200,170,746,180,Color("201632ed"),22,LINE)
-        txt(shade,"場地預覽  /  "+Schedule.NAMES[preview_venue],18,12,710,58,29,GOLD,true,CENTER)
+        txt(shade,"場地預覽  /  "+PREVIEW_NAMES[preview_venue],18,12,710,58,29,GOLD,true,CENTER)
         txt(shade,"尚無進行中的通告，可先瀏覽場地。",20,78,706,52,21,TEXT,false,CENTER)
-        for k in 5:
-            btn(stage,Schedule.NAMES[k],20+k*221,398,210,51,preview_set.bind(k),GOLD if k==preview_venue else Q,INK if k==preview_venue else TEXT,19)
+        for k in 7:
+            btn(stage,PREVIEW_NAMES[k],15+k*158,398,152,51,preview_set.bind(k),GOLD if k==preview_venue else Q,INK if k==preview_venue else TEXT,16)
         btn(stage,"安排通告",389,493,370,59,goto.bind(3),GOLD,INK,23)
         return
-    if j.venue<4:image_at(stage,VENUE_ART[j.venue],8,8,1130,590)
+    if j.has("biz") and int(j.biz) in [0,1]:venue_image(stage,true,8,8,1130,590)
+    elif j.venue==4:venue_image(stage,false,8,8,1130,590)
+    elif j.venue<4:image_at(stage,VENUE_ART[j.venue],8,8,1130,590)
     else:room_pic(stage,5,8,8,1130,590)
     var fx=FX.new()
     fx.kind=5 if j.venue==0 else j.role
@@ -2470,7 +2511,8 @@ func scout_profile(a):
         btn(r,"洽談簽約",24,411,451,49,open_popup.bind("sign") if model.offer_reason(a)=="" else Callable(),GOLD,INK,19)
         btn(r,"簽下練習生",24,467,451,49,exp_enroll.bind(a.id) if Prod.trainee_reason(model,a)=="" else Callable(),Q,MINT,19)
     elif a.kind in [1,2]:
-        txt(r,"合作／轉會 · "+cash(model.price(a)),24,350,451,35,19,TEXT,true)
+        if a.kind==2:txt(r,"可直接提出條件 · 默契越高越容易接受",24,300,451,35,17,MINT)
+        txt(r,"預估簽約金 · "+cash(model.price(a)),24,350,451,35,19,TEXT,true)
         if a.kind==2:
             btn(r,"洽談轉會",24,388,451,42,open_popup.bind("sign") if model.offer_reason(a)=="" else Callable(),GOLD,INK,18)
         txt(r,"選擇我方搭檔",24,433,451,29,17,MUTED)
@@ -2763,6 +2805,7 @@ func archive_view():
     var pages=maxi(1,ceili(rows.size()/6.0))
     archive_page=clampi(archive_page,0,pages-1)
     section("作品與成績",model.label(a)+"  ·  已記錄 %d 件作品"%rows.size())
+    btn(ui,"音樂試聽 · 20 首",1080,113,240,49,open_music_library,Q,MINT,19)
     btn(ui,"‹ 返回藝人檔案",1338,113,230,49,close_archive,Q,TEXT,19)
     var p=box(ui,27,179,1546,605,P,20,LINE)
     if rows.is_empty():
@@ -3152,29 +3195,126 @@ func business_center():
         txt(right,"活動與周邊的每日收入、分潤及預算記錄於公司日誌的財務報表。",24,80,713,100,21,MUTED,false,LEFT,true)
         btn(right,"查看公司報表",24,202,715,56,goto.bind(5),Q,MINT,21)
 
-# Completed works have a short animated preview with an original instrumental cue.
+# Completed works and the music library share the same player.
 const REPLAY_CUES=[
-    [preload("res://audio/replay/cue_0_0.ogg"),preload("res://audio/replay/cue_0_1.ogg")],
+    [],
     [preload("res://audio/replay/cue_1_0.ogg"),preload("res://audio/replay/cue_1_1.ogg")],
     [preload("res://audio/replay/cue_2_0.ogg"),preload("res://audio/replay/cue_2_1.ogg")],
     [preload("res://audio/replay/cue_3_0.ogg"),preload("res://audio/replay/cue_3_1.ogg")]
 ]
 const REPLAY_SCENES=[
-    ["前奏","主歌","副歌","尾奏"],
-    ["開場","衝突","轉折","片尾"],
-    ["開場","發展","高潮","片尾"],
-    ["節目開場","來賓訪談","現場互動","節目收尾"]
+    ["前奏","主歌","副歌","尾奏"],["開場","衝突","轉折","片尾"],
+    ["開場","發展","高潮","片尾"],["節目開場","來賓訪談","現場互動","節目收尾"]
 ]
-func open_replay(r):
+const FAN_ART=preload("res://art/fan_meeting.webp")
+const CONCERT_ART=preload("res://art/concert.webp")
+var delegate_return=""
+
+func venue_image(p,fan,x,y,w,h):
+    var img=image_at(p,FAN_ART if fan else CONCERT_ART,x,y,w,h)
+    img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    return img
+
+func contract_amount_changed(value):
+    contract_amount=value
+    if is_instance_valid(contract_summary):contract_summary.text=contract_summary_text()
+
+func contract_year_changed(i):
+    contract_years=i+1
+    if is_instance_valid(contract_summary):contract_summary.text=contract_summary_text()
+
+func contract_summary_text():
+    var a=model.person(focus_id)
+    if a.is_empty():return ""
+    var amount=int(contract_amount) if contract_amount.is_valid_int() else 0
+    var fee=model.Contracts.buyout(model,a) if not contract_renew else 0
+    var chance=model.Contracts.chance(model,a,amount,contract_years)
+    return "簽約金 %s  +  轉會費 %s  =  %s\n預估接受機率 %d%%  ·  合約至第 %d 天"%[cash(amount),cash(fee),cash(amount+fee),chance,S.day+contract_years*360]
+
+func open_renewal():
+    var a=model.person(focus_id)
+    if a.is_empty() or not a.has("deal"):return
+    handoff["return"]=overlay
+    contract_renew=true
+    contract_years=1
+    contract_amount=str(model.Contracts.suggested(model,a))
+    overlay="sign"
+    modal()
+
+func group_rest_action():
+    finish(Prod.group_rest(model,exp_group))
+
+func open_delegate(id):
+    delegate_id=id
+    delegate_return=overlay
+    delegate_skill=model.person(id).role
+    delegate_skill=[0,2,2,3][clampi(delegate_skill,0,3)]
+    delegate_sessions=1
+    overlay="delegate"
+    render()
+
+func delegate_set_skill(i):
+    delegate_skill=i
+    render()
+
+func delegate_set_sessions(i):
+    delegate_sessions=[1,3,7][i]
+    render()
+
+func delegate_start():
+    var r=model.Delegation.start(model,delegate_id,delegate_skill,delegate_sessions)
+    if r.ok:overlay=delegate_return
+    finish(r)
+
+func delegate_stop():
+    var r=model.Delegation.stop(model,delegate_id)
+    if r.ok:overlay=delegate_return
+    finish(r)
+
+func delegate_back():
+    overlay=delegate_return
+    render()
+
+func delegate_view():
+    var a=model.person(delegate_id)
+    section("委託訓練",model.label(a)+" · 每次 $6,000")
+    btn(ui,"‹ 返回",1330,113,238,49,delegate_back,Q,TEXT,19)
+    var p=box(ui,260,190,1080,575,P,22,LINE)
+    txt(p,"訓練方向",35,20,1010,47,25,GOLD,true)
+    select_field(p,Model.SKILLS,delegate_skill,35,78,490,56,delegate_set_skill)
+    txt(p,"訓練次數",555,20,490,47,25,GOLD,true)
+    select_field(p,["1 次","3 次","7 次"],[1,3,7].find(delegate_sessions),555,78,490,56,delegate_set_sessions)
+    txt(p,"每日自動安排一次訓練。疲勞達 65 時先安排休息，檔期衝突或資金不足時等待。",35,158,1010,88,21,MUTED,false,LEFT,true)
+    var active=S.delegations.get(delegate_id,{})
+    if not active.is_empty():
+        txt(p,"目前委託 · "+Model.SKILLS[int(active.skill)]+" · 尚餘 %d 次"%int(active.remaining),35,250,1010,60,23,MINT,true)
+        btn(p,"停止後續委託",35,365,1010,66,delegate_stop,Q,ROSE,23)
+    else:
+        txt(p,"預算上限 "+cash(delegate_sessions*6000)+" · 30 天內有效",35,250,1010,60,22,MINT,true)
+        btn(p,"開始委託",35,365,1010,66,delegate_start,GOLD,INK,23)
+    txt(p,"停止委託會保留已開始的訓練。",35,459,1010,51,19,MUTED)
+
+func open_music_library():
+    var id=focus_id if not model.person(focus_id).is_empty() else sel
+    var row={"person":id,"role":0,"title":"音樂試聽","day":S.day,"score":0,"pay":0}
+    open_replay(row,true,true)
+
+func open_replay(r,automatic=false,library=false):
+    replay_return=overlay if automatic else "archive"
+    replay_library=library
+    replay_auto=automatic and not library
     replay_row=r.duplicate()
-    replay_elapsed=0.0
+    replay_elapsed=0
     replay_scene=0
+    replay_dragging=false
     replay_playing=true
     replay_muted=not S.sound
+    var role=clampi(int(r.role),0,3)
+    replay_duration=24.0 if role==0 else 16.0
+    replay_track=0 if library else posmod(hash(str(r.title)),20)
     replay_audio.stop()
     replay_audio.stream_paused=false
-    var role=clampi(int(r.role),0,3)
-    replay_audio.stream=REPLAY_CUES[role][posmod(hash(str(r.title)),2)]
+    replay_audio.stream=MusicCatalog.stream(replay_track) if role==0 else REPLAY_CUES[role][posmod(hash(str(r.title)),2)]
     replay_audio.volume_db=-80 if replay_muted else -10
     replay_audio.play()
     overlay="replay"
@@ -3185,7 +3325,22 @@ func close_replay():
     replay_audio.stop()
     replay_audio.stream_paused=false
     replay_audio.stream=null
-    overlay="archive"
+    overlay=replay_return
+    render()
+
+func skip_replays():
+    model.preview_queue.clear()
+    close_replay()
+
+func replay_track_set(i):
+    replay_track=clampi(i,0,19)
+    replay_audio.stop()
+    replay_audio.stream_paused=false
+    replay_audio.stream=MusicCatalog.stream(replay_track)
+    replay_elapsed=0
+    replay_scene=0
+    replay_playing=true
+    replay_audio.play()
     render()
 
 func replay_toggle():
@@ -3193,7 +3348,7 @@ func replay_toggle():
         replay_playing=false
         replay_audio.stream_paused=true
     else:
-        if replay_elapsed>=16:
+        if replay_elapsed>=replay_duration:
             replay_elapsed=0
             replay_scene=0
         replay_playing=true
@@ -3207,9 +3362,9 @@ func replay_toggle():
 
 func replay_seek(value):
     var old_scene=replay_scene
-    replay_elapsed=clampf(value,0,16)
-    replay_scene=mini(3,int(replay_elapsed/4))
-    if replay_elapsed>=16:
+    replay_elapsed=clampf(value,0,replay_duration)
+    replay_scene=mini(3,int(replay_elapsed/(replay_duration/4)))
+    if replay_elapsed>=replay_duration:
         replay_playing=false
         replay_audio.stop()
     elif replay_playing:
@@ -3217,13 +3372,12 @@ func replay_seek(value):
         else:
             replay_audio.stream_paused=false
             replay_audio.play(replay_elapsed)
-    elif replay_audio.playing:
-        replay_audio.seek(replay_elapsed)
+    elif replay_audio.playing:replay_audio.seek(replay_elapsed)
     if is_instance_valid(replay_slider):replay_slider.set_value_no_signal(replay_elapsed)
-    if (old_scene!=replay_scene or replay_elapsed>=16) and not replay_dragging:
+    if (old_scene!=replay_scene or replay_elapsed>=replay_duration) and not replay_dragging:
         render()
     elif is_instance_valid(replay_clock):
-        replay_clock.text="00:%02d / 00:16"%int(replay_elapsed)
+        replay_clock.text="00:%02d / 00:%02d"%[int(replay_elapsed),int(replay_duration)]
 
 func replay_sound_toggle():
     replay_muted=not replay_muted
@@ -3234,17 +3388,18 @@ func replay_view():
     if replay_row.is_empty():return
     var role=clampi(int(replay_row.role),0,3)
     var a=model.person(str(replay_row.person))
-    section("作品放映",Model.ROLES[role]+"  ·  第 %d 天完成"%int(replay_row.day))
-    btn(ui,"‹ 返回作品紀錄",1320,113,248,49,close_replay,Q,TEXT,19)
+    section("音樂試聽" if replay_library else "作品放映",Model.ROLES[role]+"  ·  第 %d 天"%int(replay_row.day))
+    btn(ui,"‹ 返回",1320,113,248,49,close_replay,Q,TEXT,19)
+    if replay_auto:btn(ui,"略過後續放映",1080,113,220,49,skip_replays,Q,MINT,18)
     var stage=box(ui,28,179,1015,605,P,20,LINE)
     stage.clip_contents=true
-    var bg=image_at(stage,VENUE_ART[role],8,8,999,589)
+    var bg=venue_image(stage,str(replay_row.get("scene",""))=="fan",8,8,999,589) if role==0 else image_at(stage,VENUE_ART[role],8,8,999,589)
     bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
     bg.pivot_offset=Vector2(499,294)
     bg.scale=Vector2.ONE*1.04
     var motion=bg.create_tween()
     motion.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-    motion.tween_property(bg,"scale",Vector2.ONE*(1.12 if replay_scene%2==0 else 1.04),4.0)
+    motion.tween_property(bg,"scale",Vector2.ONE*(1.12 if replay_scene%2==0 else 1.04),replay_duration/4)
     var fx=FX.new()
     fx.kind=role
     put(stage,fx,8,8,999,589)
@@ -3253,16 +3408,16 @@ func replay_view():
         d.accent=GOLD
         d.flip=1 if replay_scene%2==0 else -1
     var shade=box(stage,8,485,999,112,Color("20162fe8"),0)
-    txt(shade,str(replay_row.title),25,8,945,44,28,GOLD,true,CENTER)
+    txt(shade,MusicCatalog.NAMES[replay_track] if replay_library else str(replay_row.title),25,8,945,44,28,GOLD,true,CENTER)
     txt(shade,REPLAY_SCENES[role][replay_scene]+"  ·  "+(model.label(a) if not a.is_empty() else ""),25,54,945,39,20,TEXT,false,CENTER)
-    chip(stage,"●  作品預覽",25,25,180,TEXT,Color("8a2850ed"),19,40)
+    chip(stage,"●  動畫預覽",25,25,180,TEXT,Color("8a2850ed"),19,40)
     var panel=box(ui,1063,179,510,605,P,20,LINE)
-    txt(panel,str(replay_row.title),25,20,460,58,27,GOLD,true)
-    txt(panel,"原創動畫預覽  ·  16 秒配樂",25,78,460,40,20,MUTED)
-    replay_clock=txt(panel,"00:%02d / 00:16"%int(replay_elapsed),25,126,460,38,20,MINT,true,RIGHT)
+    txt(panel,MusicCatalog.NAMES[replay_track] if replay_library else str(replay_row.title),25,20,460,58,27,GOLD,true)
+    txt(panel,"動畫預覽 · %d 秒器樂"%int(replay_duration),25,78,460,40,20,MUTED)
+    replay_clock=txt(panel,"00:%02d / 00:%02d"%[int(replay_elapsed),int(replay_duration)],25,126,460,38,20,MINT,true,RIGHT)
     var slider=HSlider.new()
     slider.min_value=0
-    slider.max_value=16
+    slider.max_value=replay_duration
     slider.step=0.1
     slider.value=replay_elapsed
     replay_slider=put(panel,slider,30,170,450,40)
@@ -3271,8 +3426,19 @@ func replay_view():
     slider.drag_ended.connect(func(_changed):replay_dragging=false;render())
     btn(panel,"暫停" if replay_playing else "播放",25,222,218,52,replay_toggle,GOLD,INK,21)
     btn(panel,"配樂關閉" if replay_muted else "配樂開啟",255,222,230,52,replay_sound_toggle,Q,MINT,20)
-    txt(panel,"跳至片段",25,291,460,38,20,TEXT,true)
+    var y=292
+    if role==0:
+        txt(panel,"原創音樂試聽 · 20 首",25,286,460,34,19,MINT,true)
+        var labels=[]
+        for i in 20:labels.append(MusicCatalog.label(i))
+        select_field(panel,labels,replay_track,25,323,460,48,replay_track_set)
+        y=382
+    txt(panel,"跳至片段",25,y,460,35,20,TEXT,true)
     for i in 4:
-        btn(panel,REPLAY_SCENES[role][i],25+(i%2)*230,338+int(i/2)*54,220,46,replay_seek.bind(float(i*4)),GOLD if replay_scene==i else Q,INK if replay_scene==i else TEXT,18)
-    txt(panel,"評分 %d  /  酬勞 %s"%[int(replay_row.score),cash(int(replay_row.pay))],25,462,460,42,20,GOLD,true)
-    txt(panel,"片段以角色模型與原創器樂呈現。",25,516,460,48,18,MUTED)
+        btn(panel,REPLAY_SCENES[role][i],25+(i%2)*230,y+40+int(i/2)*48,220,43,replay_seek.bind(float(i)*replay_duration/4),GOLD if replay_scene==i else Q,INK if replay_scene==i else TEXT,18)
+    if not replay_library:
+        txt(panel,"評分 %d  /  酬勞 %s"%[int(replay_row.score),cash(int(replay_row.pay))],25,537,460,42,19,GOLD,true)
+    else:txt(panel,"原創器樂試聽 · 選曲即播放",25,537,460,42,19,GOLD,true)
+    if replay_row.has("merch"):
+        txt(panel,"周邊收入 "+cash(replay_row.merch.revenue)+" · 淨利 "+cash(replay_row.merch.net),25,568,460,28,16,MINT)
+

@@ -144,7 +144,8 @@ static func step(g):
     g.s.clock.training=training_left
     for t in training_done:
         g.settling=true
-        if t.get("rest",false):g.finish_rest(t.members[0])
+        if t.get("rest",false):
+            for id in t.members:g.finish_rest(id)
         elif t.group!="":
             for i in g.s.meta.groups.size():
                 if g.s.meta.groups[i].name==t.group:g.Production.group_action(g,i,true,{"focus":int(t.get("focus",0))})
@@ -168,12 +169,15 @@ static func step(g):
         else:r=g.perform(j.members[0],j.role,j.tier,j.partner,j)
         g.settling=false
         if r.get("ok",false):
+            if (j.venue==4 and j.role==0 and not j.has("biz")) or (j.has("biz") and int(j.biz)==4):
+                g.Business.concert_merch(g,j,r)
             if not j.has("biz"):g.Awards.record(g,j,r)
             g.s.clock.history.push_front({"job":j,"result":r,"day":g.s.day})
         else:
             if j.fee>0:g.logit("合作退款","通告取消，退回預付費",j.fee)
             g.s.clock.history.push_front({"job":j,"result":r,"day":g.s.day})
     Projects.tick(g)
+    if g.s.clock.tick%3==0:g.Delegation.run(g)
     g.Production.event_shift(g)
     while g.s.clock.history.size()>40:g.s.clock.history.pop_back()
     return g.good("已推進至 "+SHIFTS[g.s.clock.tick%3]+("，工作已結算" if not completed.is_empty() else ""))

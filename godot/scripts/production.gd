@@ -457,3 +457,14 @@ static func legacy_metrics(x):
             key="joint"
         if key!="":m.metrics[key]=int(m.metrics.get(key,0))+1
     return m
+
+static func group_rest(g,index):
+    if index<0 or index>=g.s.meta.groups.size():return g.fail("請先成立團體")
+    var group=g.s.meta.groups[index]
+    var tick=int(g.s.clock.tick)
+    var end=tick+3-tick%3
+    for id in group.members:
+        if g.reason(g.person(id),"rest")!="" or g.Showbiz.conflict(g,id,tick,end):return g.fail("團員已有行程")
+    g.s.clock.training.append({"members":group.members.duplicate(),"skill":0,"group":group.name,"rest":true,"start":tick,"end":end})
+    g.logit("團體休息",group.name+" 全員休息",0)
+    return g.good("已安排全團休息")

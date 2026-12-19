@@ -24,7 +24,10 @@ const Finance=preload("res://scripts/finance.gd")
 const Business=preload("res://scripts/business.gd")
 const Projects=preload("res://scripts/projects.gd")
 const Archive=preload("res://scripts/career_archive.gd")
+const Contracts=preload("res://scripts/contracts.gd")
+const Delegation=preload("res://scripts/delegation.gd")
 var settling=false
+var preview_queue=[]
 const FILE = "user://Studio_v08.json"
 const PREVIOUS = "user://Studio_v07.json"
 var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/cast.json"))
@@ -54,7 +57,8 @@ func enrich(p):
     return p
 
 func reset():
-    s = {"v":8,"finance":Finance.fresh(),"archive":[],"showbiz":Showbiz.fresh(),"scouting":Scout.fresh(),"founder":{"id":"","name":"","company":"星途經紀公司","mode":""},"awards":Awards.fresh(),"clock":Schedule.fresh(),"projects":[],"biz":Business.fresh(),"meta":Production.fresh(),"day":1,"funds":1500000,"rep":0,"rooms":[1,1,1,0,0,0],"people":{},"log":[],"balance":[],"serial":1,"done":[],"deals":0,"scouts":0,"sound":true,"seed":3536}
+    preview_queue.clear()
+    s = {"delegations":{},"v":8,"finance":Finance.fresh(),"archive":[],"showbiz":Showbiz.fresh(),"scouting":Scout.fresh(),"founder":{"id":"","name":"","company":"星途經紀公司","mode":""},"awards":Awards.fresh(),"clock":Schedule.fresh(),"projects":[],"biz":Business.fresh(),"meta":Production.fresh(),"day":1,"funds":1500000,"rep":0,"rooms":[1,1,1,0,0,0],"people":{},"log":[],"balance":[],"serial":1,"done":[],"deals":0,"scouts":0,"sound":true,"seed":3536}
     for src in catalog.artists:
         var a = src.duplicate(true)
         for k in a.keys():
@@ -210,32 +214,20 @@ func good(msg):
     return {"ok":true,"msg":msg}
 
 func offer_reason(a):
-    if a.kind not in [0,2]: return "目前只開放合作"
-    if Scout.stage(self,a.id)==0:return "請先派遣星探發現藝人"
-    if own().size()>=MAX_PEOPLE: return "公司名額已滿"
-    if a.kind==2 and a.bond<40 and s.day<a.expiry: return "需默契 40 或等合約到期"
-    if s.funds<price(a): return "資金不足"
-    return ""
+    return Contracts.reason(self,a)
+
+func sign_offer(id,amount,years,renew=false):
+    return Contracts.submit(self,id,amount,years,renew)
 
 func sign(id,premium=0):
     var a=person(id)
-    if a.is_empty(): return fail("查無藝人")
-    if Schedule.reserved(self,id):return fail("藝人工作進行中，請結束後再簽約")
+    if a.is_empty():return fail("查無藝人")
     var why=offer_reason(a)
-    if why!="": return fail(why)
-    var event="轉會" if a.kind==2 else "簽約"
-    var fee=Scout.quote(self,a,premium)
-    if fee>s.funds:return fail("資金不足")
-    if not Scout.accept(self,a,premium):return fail("藝人暫未接受，試試提高簽約金或公司聲望")
-    if a.kind==2: s.scouts+=1
-    a["former"]=a.agency
-    a.agency=s.founder.company
-    a.kind=3
-    Scout.forget(self,id)
-    a.last=event+"加入"
-    if event=="簽約":Production.mark(self,"signed")
-    logit(event,a.name+" 加入"+s.founder.company,-fee)
-    return good(a.name+" 已加入公司")
+    if why!="":return fail(why)
+    var amount=Scout.quote(self,a,premium)
+    if s.funds<amount+Contracts.buyout(self,a):return fail("資金不足")
+    if not Scout.accept(self,a,premium):return fail("藝人暫未接受")
+    return Contracts.submit(self,id,amount,1,false,true)
 
 func upgrade_price(i):
     return [90000,112000,88000,158000,142000,165000][i]*(1+s.rooms[i])
@@ -429,6 +421,7 @@ func advance_day(count=1):
         Business.day(self)
         Production.tick(self)
         Scout.tick(self)
+        Contracts.tick(self)
         Awards.tick(self)
         Showbiz.tick(self)
         s.balance.append(s.funds)
@@ -545,6 +538,7 @@ func typed(x,base):
         elif typeof(x[k])!=typeof(base[k]): return false
     return true
 func valid3(x):
+    if not Delegation.valid(x.get("delegations"),self,x):return false
     if not typed(x,s): return false
     if x.day<1 or x.serial<1 or x.people.size()>250 or x.rooms.size()!=6 or x.balance.size()>42 or x.log.size()>150: return false
     for j in 6:
@@ -561,7 +555,7 @@ func valid3(x):
     var base=enrich(catalog.artists[0].duplicate(true))
     for field in base:
         if base[field] is float: base[field]=int(base[field])
-    var limits={"kind":3,"role":3,"hair":11,"color":6,"eyes":3,"skin":4,"outfit":7,"trait":4,"place":5,"face":149,"mood":100,"fatigue":100,"bond":100}
+    var limits={"kind":3,"role":3,"hair":19,"color":6,"eyes":3,"skin":4,"outfit":7,"trait":4,"place":5,"face":149,"mood":100,"fatigue":100,"bond":100}
     for key in x.people:
         var a=x.people[key]
         if not a is Dictionary or not typed(a,base) or key!=a.id: return false
@@ -577,6 +571,11 @@ func valid3(x):
             for j in a[k].size():
                 if not bounded(a[k][j],0,100 if k=="stats" else (99 if k=="skill_xp" else 100000000000)): return false
                 a[k][j]=int(a[k][j])
+        if a.has("deal"):
+            var d=a.deal
+            if not d is Dictionary or not bounded(d.get("bonus"),1000,Contracts.MAX_BONUS) or not bounded(d.get("years"),1,5):return false
+            if not bounded(d.get("start"),1,int(x.day)) or not bounded(d.get("end"),int(d.start)+Contracts.YEAR,10000000) or not bounded(d.get("buyout"),0,10000000):return false
+            if int(d.end)!=int(d.start)+int(d.years)*Contracts.YEAR or a.kind!=3:return false
         if not Talent.valid(a,self):return false
         for w in a.works:
             if not w is Dictionary or not typed(w,{"day":0,"msg":"","guest":"","score":0,"pay":0,"role":0}) or not bounded(w.role,0,3): return false
@@ -629,6 +628,7 @@ func restore_data(raw):
                     x.people[id].agency=x.founder.company
                     count+=1
         x["v"]=8
+    if x.get("v",0)==8 and not x.has("delegations"):x["delegations"]={}
     if x.get("v",0)==8 and not x.has("biz"):x["biz"]=Business.fresh()
     if x.get("v",0)==8 and not x.has("projects"):x["projects"]=[] 
     if x.get("v",0)==8 and x.get("clock") is Dictionary and not x.clock.has("advance_target"):x.clock["advance_target"]=0

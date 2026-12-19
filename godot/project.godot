@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="星途製作人 STARMAKER"
-config/version="0.8.9"
+config/version="0.8.10"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="StarmakerStudio"
 config/features=PackedStringArray("4.4", "GL Compatibility")

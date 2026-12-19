@@ -88,6 +88,8 @@ static func finish(g,j):
         a.fatigue=mini(100,a.fatigue+15)
         a.earned+=int(pay/ids.size())
         var row={"ok":true,"id":id,"name":g.label(a),"msg":KINDS[kind]+("《"+j.group+"》" if j.group!="" else ""),"day":g.s.day,"role":role,"guest":j.group,"pay":int(pay/ids.size()),"fans":share,"score":review,"metric_name":"參與人次","metric_value":audience,"metric_unit":"人次"}
+        if kind in [0,1]:row["scene"]="fan"
+        elif kind==4:row["scene"]="concert"
         a.works.push_front(row)
         if a.works.size()>64:a.works.pop_back()
         g.Archive.record(g,id,row)
@@ -158,3 +160,27 @@ static func valid(b,g,x):
     for h in b.history:
         if not h is Dictionary or not g.bounded(h.get("kind"),0,KINDS.size()-1) or not g.bounded(h.get("day"),1,int(x.day)):return false
     return true
+
+# Concert merchandise is a separate settlement from the performance fee.
+static func concert_merch(g,j,r):
+    var audience=int(r.get("audience",r.get("metric_value",0)))
+    if str(r.get("metric_unit","")) not in ["人次","人","張"] or audience<=0:
+        audience=clampi(int(r.get("fans",0))*2+100,100,5000)
+    var sold=clampi(roundi(audience*(0.16+int(r.get("score",60))*0.002)),1,5000)
+    var revenue=sold*320
+    var cost=sold*180
+    var royalty=roundi(revenue*0.15)
+    g.logit("演唱會周邊收入","紀念 T 恤 · "+str(sold)+" 件",revenue)
+    g.logit("演唱會周邊成本","紀念 T 恤",-cost)
+    g.logit("演唱會周邊分潤","紀念 T 恤",-royalty)
+    var ids=j.members
+    for id in ids:
+        var a=g.person(id)
+        a.earned+=int(royalty/ids.size())
+    r["merch"]={"sold":sold,"revenue":revenue,"cost":cost,"royalty":royalty,"net":revenue-cost-royalty}
+    for id in ids:
+        for row in g.s.archive:
+            if row.person==id and int(row.day)==int(g.s.day):
+                row["merch"]=r.merch.duplicate()
+                row["scene"]="concert"
+                break
