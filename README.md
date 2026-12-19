@@ -2,6 +2,12 @@
 
 Godot 4.8 經紀公司經營遊戲，版本 0.8.6。
 
+## Windows 與 macOS
+
+[下載桌面版](https://github.com/viruskingkk/STARMAKER/releases/tag/v0.8.6-desktop)
+
+Windows 使用 64 位元版。macOS 提供 Intel 與 Apple Silicon 通用版。解壓縮後執行遊戲。macOS 版本未經 Apple 公證。
+
 ## Web 版
 
 [開啟 STARMAKER 網頁版](https://viruskingkk.github.io/STARMAKER/docs/)
