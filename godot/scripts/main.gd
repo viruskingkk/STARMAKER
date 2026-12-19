@@ -8,6 +8,7 @@ const Prod=preload("res://scripts/production.gd")
 const Schedule=preload("res://scripts/schedule.gd")
 const Awards=preload("res://scripts/awards.gd")
 const Showbiz=preload("res://scripts/showbiz.gd")
+const Projects=preload("res://scripts/projects.gd")
 const Catalog=preload("res://scripts/project_catalog.gd")
 const Finance=preload("res://scripts/finance.gd")
 const Archive=preload("res://scripts/career_archive.gd")
@@ -146,6 +147,16 @@ var ceremony_index=0
 var ceremony_return=""
 var ceremony_person=""
 var project_index=0
+var job_options=[]
+var founder_look_page=0
+var prod_type=0
+var prod_title=0
+var prod_owner=0
+var prod_id=-1
+var prod_step=0
+var prod_helper=0
+var prod_owners=[]
+var prod_helpers=[]
 var award_index=0
 var award_page=0
 var award_history=false
@@ -453,12 +464,11 @@ func header():
     if not S.sound:txt(ui,"×",1201,42,25,22,20,ROSE,true)
     btn(ui,"",1230,22,50,50,open_popup.bind("save"),Q,TEXT,19,7).tooltip_text="存讀檔與設定"
     btn(ui,"?",1290,22,50,50,open_popup.bind("guide"),Q,TEXT,24)
-    var next_btn=btn(ui,"下一時段 ▶",1356,19,173,56,next_shift,GOLD,INK,21)
-    var week_btn=btn(ui,"»",1534,19,43,56,open_popup.bind("advance"),Q,GOLD,27)
-    week_btn.tooltip_text="推進至下一天"
+    var next_btn=btn(ui,"下一天 ▶",1356,19,221,56,next_day,GOLD,INK,23)
+    next_btn.tooltip_text="依序推進早、午、晚；遇事件先處理再繼續"
     if page==6 or overlay in ["show","group_show","event","ceremony"]:
         next_btn.disabled=true
-        week_btn.disabled=true
+        pass
 
 func footer():
     box(ui,0,805,1600,95,Color("211a37"),0)
@@ -490,7 +500,7 @@ func close_popup():
     render()
 func next_day(n=1):
     var old=S.funds
-    var r=model.advance(n)
+    var r=model.next_full_day() if n==1 else model.advance(n)
     if overlay=="show":overlay=""
     render()
     toast(r.msg+("  ·  資金變動 "+cash(S.funds-old) if old!=S.funds else ""))
@@ -584,6 +594,7 @@ func founder_back():
     flow="intro"
     render()
 func open_founder_portraits():
+    founder_look_page=0
     flow="portraits"
     render()
 func founder_portraits():
@@ -594,15 +605,25 @@ func founder_portraits():
     btn(ui,"使用專屬形象",35,629,365,62,founder_pick.bind(99+founder_form.gender),Q,GOLD)
     var choices=[]
     for a in model.catalog.artists:
-        if a.face<96 and a.gender==founder_form.gender:choices.append(int(a.face))
-    for j in mini(30,choices.size()):
-        var id=choices[j]
+        if a.face not in [96,97,98,99,100,101] and a.gender==founder_form.gender:choices.append(int(a.face))
+    choices=Array(choices.reduce(func(out,id):
+        if not out.has(id):out.append(id)
+        return out,[]))
+    var pages=maxi(1,ceili(choices.size()/30.0))
+    founder_look_page=clampi(founder_look_page,0,pages-1)
+    for j in mini(30,choices.size()-founder_look_page*30):
+        var id=choices[founder_look_page*30+j]
         var x=430+(j%10)*112
         var y=108+(j/10)*157
         box(ui,x-3,y-3,108,137,GOLD if founder_form.portrait==id else Q,8)
         image_at(ui,face(id),x,y,102,126)
         btn(ui,"",x,y,102,126,founder_pick.bind(id),Color.TRANSPARENT)
-    txt(ui,"選取後返回角色設定。",432,610,900,51,22,MUTED)
+    txt(ui,"選取後返回角色設定。  %d / %d"%[founder_look_page+1,pages],432,610,700,51,22,MUTED)
+    btn(ui,"‹",1190,610,130,51,founder_look_turn.bind(-1) if founder_look_page>0 else Callable(),Q,GOLD)
+    btn(ui,"›",1330,610,130,51,founder_look_turn.bind(1) if founder_look_page+1<pages else Callable(),Q,GOLD)
+func founder_look_turn(d):
+    founder_look_page+=d
+    render()
 func founder_pick(id):
     founder_form.portrait=id
     flow="founder"
@@ -732,7 +753,7 @@ func home():
         c.accent=GOLD if not visit else MINT
         if visit:
             var v=chip(c,["新人","合作","他社"][a.kind],27,-20,50,MINT,Color("211d36ea"),13,23)
-        elif training:chip(c,"練習中",14,-22,72,ROSE,Color("211d36ea"),14,25)
+        elif training:chip(c,"休息中" if Schedule.training(model,a.id).get("rest",false) else "練習中",14,-22,72,ROSE,Color("211d36ea"),14,25)
         c.tooltip_text=Model.LABELS[a.kind]+"  ·  "+a.name+"  ·  "+a.job
     var pane=box(ui,1170,113,407,674,P,22,LINE)
     var ready=owned.filter(func(a):return not Schedule.occupied(model,a.id) and a.used!=S.day and a.fatigue<80)
@@ -760,7 +781,7 @@ func home():
         else:
             txt(p,"今日已安排" if a.used==S.day else ("創辦人 · "+a.job if a.id=="BOSS" else a.job),71,31,197,29,15,MUTED)
         var action=watch_person.bind(a.id) if st.type=="work" else go_work.bind(a.id)
-        btn(p,"現場" if st.type=="work" else ("練習" if st.type=="training" else "安排"),278,11,84,43,action,Color("554268"),GOLD,18)
+        btn(p,"現場" if st.type=="work" else ("練習" if st.type=="training" else ("休息中" if st.type=="rest" else ("製作中" if st.type=="production" else "安排"))),278,11,84,43,action,Color("554268"),GOLD,18)
     btn(pane,"✦  四大將與創辦人",23,364,361,47,show_lineup,Q,GOLD,19)
     box(pane,23,421,361,1,LINE,0)
     var tasks=[
@@ -1080,7 +1101,7 @@ func activities():
         txt(p,n,329,391+i*40,48,33,19,TEXT,true,RIGHT)
     var st=Schedule.activity(model,a.id)
     txt(p,st.label+" · 剩餘 "+st.left if st.type!="idle" else ("今日 · "+a.last if a.used==S.day else "今日尚未安排行程"),22,467,369,43,18,GOLD,true,CENTER)
-    btn(p,"觀看工作現場" if Schedule.busy(model,a.id) else ("安排休息" if a.used!=S.day else "下一時段"),21,524,370,54,watch_person.bind(a.id) if Schedule.busy(model,a.id) else (do_rest if a.used!=S.day else next_shift),Q,MINT)
+    btn(p,"休息中" if st.type=="rest" else ("製作企劃" if st.type=="production" else ("觀看工作現場" if st.type=="work" or st.type=="ceremony" else ("安排休息" if a.used!=S.day and st.type=="idle" else "下一天"))),21,524,370,54,go_projects.bind(0) if st.type=="production" else (watch_person.bind(a.id) if st.type=="work" or st.type=="ceremony" else (do_rest if a.used!=S.day and st.type=="idle" else next_day)),Q,MINT)
     p=box(ui,455,179,1118,247,P,20,LINE)
     txt(p,"能力訓練",22,9,315,49,23,TEXT,true)
     txt(p,"每次 $6,000 · 練習至今日結束 · 100% 提升 1 點",390,14,703,38,18,MUTED,false,RIGHT)
@@ -1121,6 +1142,12 @@ func activities():
 func open_job_detail(t):
     detail_tier=t
     project_index=0
+    job_options=[]
+    var a=model.person(sel)
+    var opts=Catalog.options(career_id,t)
+    for i in opts.size():
+        if not Archive.for_person(model,a.id).any(func(w):return str(w.title).contains(opts[i].title)):
+            job_options.append(i)
     overlay="job_detail"
     render()
 
@@ -1133,7 +1160,7 @@ func project_pick(i):
     render()
 
 func book_project():
-    var record=model.book(sel,career_id,detail_tier,"",project_index)
+    var record=model.book(sel,career_id,detail_tier,"",job_options[project_index])
     if not record.ok:
         toast(record.msg)
         return
@@ -1156,10 +1183,17 @@ func job_details():
     txt(p,Jobs.DESCRIPTIONS[career_id][t],33,74,834,48,21,TEXT,false,LEFT,true)
     var opts=Catalog.options(career_id,t)
     var names=[]
-    for opt in opts:names.append(opt.task+"  ·  "+opt.title)
+    for ix in job_options:
+        var opt=opts[ix]
+        names.append(opt.task+"  ·  "+opt.title)
+    if names.is_empty():
+        txt(p,"本類企劃已全部完成，可建立自主製作或選擇其他類型。",33,130,829,65,21,MUTED)
+        btn(p,"返回",33,641,180,51,close_job_detail,Q,TEXT,20)
+        btn(p,"自主製作",224,641,240,51,go_projects.bind(career_id),Q,MINT,20)
+        return
     txt(p,"選擇企劃",33,128,135,48,19,MINT,true)
     select_field(p,names,project_index,170,124,694,53,project_pick)
-    var chosen=opts[project_index]
+    var chosen=opts[job_options[project_index]]
     txt(p,"主攻能力  "+Model.SKILLS[chosen.skill]+"  ·  完工額外獲得能力經驗",33,182,829,39,19,MINT,true)
     box(p,32,229,836,1,LINE,0)
     var spec=Jobs.metric_spec(career_id,t)
@@ -1184,7 +1218,8 @@ func job_details():
     txt(p,"每滿 100% 能力 +1。工作期間無法再安排練習或其他工作。",33,537,831,45,19,MUTED)
     var why=model.work_reason(a,career_id,t)
     txt(p,why if why!="" else "可安排 · "+model.label(a),33,590,405,43,19,ROSE if why!="" else MINT,true)
-    btn(p,"返回",33,641,250,51,close_job_detail,Q,TEXT,20)
+    btn(p,"返回",33,641,180,51,close_job_detail,Q,TEXT,20)
+    btn(p,"自主製作",224,641,240,51,go_projects.bind(career_id),Q,MINT,20)
     btn(p,"簽約並排入工作" if why=="" else why,482,638,385,58,book_project if why=="" else Callable(),GOLD if why=="" else Q,INK if why=="" else MUTED,21)
 
 func career_turn(d):
@@ -1368,7 +1403,7 @@ func creator():
         ["性別","gender",["女","男","非二元"]],["年齡","age",[]],
         ["市場","region",model.catalog.regions],["性格","trait",Model.TRAITS],
         ["主職","role",Model.ROLES],["副職","sub",["未指定"]+Model.ROLES],
-        ["髮型","hair",["俐落短髮","側分","短鮑伯","長捲髮","雙丸子"]],
+        ["髮型","hair",["俐落短髮","側分","短鮑伯","長捲髮","雙丸子","高馬尾","低馬尾","齊瀏海","波浪長髮","層次短髮","側辮","髮髻"]],
         ["髮色","color",["墨黑","栗棕","蜂蜜金","櫻粉","霧藍","紫藤","莓紅"]],
         ["瞳色","eyes",["深棕","琥珀","海藍","紫羅蘭"]],["膚色","skin",["米白","暖杏","小麥","褐色","深棕"]]]
     for i in fields.size():
@@ -1494,7 +1529,7 @@ func modal():
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
             txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.6     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"STARMAKER    /    0.8.7     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
@@ -1639,14 +1674,15 @@ func _exit_tree():
 
 func exp_center():
     section("企劃中心","任務、歌唱團體、練習生、宣傳與事件紀錄")
-    for i in 5:
-        btn(ui,["任務","歌唱團體","練習生","商店","事件簿"][i],28+i*310,170,294,52,exp_tab_set.bind(i),GOLD if i==exp_tab else Q,INK if i==exp_tab else TEXT,22)
+    for i in 6:
+        btn(ui,["任務","歌唱團體","練習生","商店","事件簿","作品製作"][i],28+i*258,170,246,52,exp_tab_set.bind(i),GOLD if i==exp_tab else Q,INK if i==exp_tab else TEXT,22)
     match exp_tab:
         0:exp_tasks()
         1:exp_groups()
         2:exp_trainees()
         3:exp_shop()
         4:exp_events()
+        5:project_center()
 
 func exp_tab_set(i):
     exp_tab=i
@@ -1951,7 +1987,7 @@ func exp_launch(id):
 func exp_events():
     var p=box(ui,28,240,500,544,P,20,LINE)
     txt(p,"每日隨機事件",22,19,453,52,27,GOLD,true)
-    txt(p,"%d 種事件   ·   每日 55%% 機率"%Prod.EVENTS.size(),22,80,455,45,22,MINT,true)
+    txt(p,"%d 種事件   ·   每時段 22%% 機率"%Prod.EVENTS.size(),22,80,455,45,22,MINT,true)
     txt(p,"事件涵蓋演出、媒體、公益、日常與 KUSO 趣事。\n\n事件出現時，選擇處理方式後才能繼續推進。選項會影響資金、粉絲、心情、疲勞、能力或聲望。",23,133,451,218,21,TEXT,false,LEFT,true)
     txt(p,"已處理 %d 次"%Prod.metric(model,"events"),23,378,450,50,22,GOLD,true)
     txt(p,"目前宣傳活動 %d / 12"%S.meta.campaigns.size(),23,431,450,44,19,MUTED)
@@ -1975,7 +2011,7 @@ func exp_event_modal(p):
     if pending.is_empty():return
     var e=Prod.EVENTS[int(pending.index)]
     var a=model.person(pending.who)
-    txt(p,"第 %d 天   ·   %s"%[S.day,model.label(a)],34,111,695,40,19,MINT,true)
+    txt(p,"第 %d 天 · %s · %s"%[S.day,Schedule.SHIFTS[int(pending.get("shift",0))],model.label(a)],34,111,695,40,19,MINT,true)
     txt(p,e[0],34,154,692,54,29,GOLD,true)
     txt(p,e[1],34,210,692,95,22,TEXT,false,LEFT,true)
     for i in e[2].size():
@@ -1995,7 +2031,9 @@ func exp_event_modal(p):
 
 func exp_resolve(i):
     var r=Prod.resolve(model,i)
-    if r.ok:overlay=""
+    if r.ok:
+        overlay=""
+        if int(S.clock.get("advance_target",0))>int(S.clock.tick):model.resume_day()
     finish(r)
 
 
@@ -2730,3 +2768,163 @@ func journal():
     btn(right,"‹",23,548,80,44,finance_page.bind(fin_page-1) if fin_page>0 else Callable(),Q,GOLD)
     txt(right,"%d / %d"%[fin_page+1,pages],111,548,150,44,19,TEXT,true,CENTER)
     btn(right,"›",268,548,80,44,finance_page.bind(fin_page+1) if fin_page+1<pages else Callable(),Q,GOLD)
+
+# Independent production planning
+var prod_titles=[]
+var prod_ids=[]
+var prod_helpers_ids=[]
+
+func go_projects(role=0):
+    prod_type=[0,2,3,4][clampi(role,0,3)]
+    prod_id=-1
+    prod_title=0
+    prod_owner=0
+    prod_step=0
+    prod_helper=0
+    page=7
+    overlay=""
+    exp_tab=5
+    render()
+
+func prod_change_type(i):
+    prod_type=i
+    prod_title=0
+    prod_owner=0
+    render()
+
+func prod_change_title(i):
+    prod_title=i
+    render()
+
+func prod_change_owner(i):
+    prod_owner=i
+    render()
+
+func prod_select(i):
+    prod_id=-1 if i==0 else prod_ids[i-1]
+    prod_step=0
+    prod_helper=0
+    render()
+
+func prod_create():
+    if prod_owners.is_empty() or prod_titles.is_empty():return
+    var r=Projects.create(model,prod_owners[prod_owner],prod_type,prod_titles[prod_title])
+    if r.ok:
+        prod_id=r.id
+        prod_step=0
+        prod_helper=0
+    finish(r)
+
+func prod_choose_step(i):
+    prod_step=i
+    prod_helper=0
+    render()
+
+func prod_choose_helper(i):
+    prod_helper=i
+    render()
+
+func prod_assign():
+    if prod_id<0:return
+    var helper="" if prod_helper==0 else prod_helpers_ids[prod_helper]
+    finish(Projects.assign(model,prod_id,prod_step,helper))
+
+func prod_publish():
+    var r=Projects.publish(model,prod_id)
+    prod_helper=0
+    finish(r)
+    save_now()
+
+func project_center():
+    var left=box(ui,28,239,510,546,P,20,LINE)
+    prod_ids=S.projects.map(func(p):return int(p.id))
+    var existing=["＋ 建立新企劃"]
+    for p in S.projects:existing.append(p.title+" · "+("已發表" if p.status=="released" else "製作中"))
+    if not prod_ids.has(prod_id):prod_id=-1
+    select_field(left,existing,prod_ids.find(prod_id)+1,20,16,470,52,prod_select)
+    if prod_id<0:
+        txt(left,"新作品",21,80,465,42,24,GOLD,true)
+        txt(left,"作品類型",21,129,465,34,18,MUTED)
+        select_field(left,Projects.TYPES,prod_type,21,164,468,51,prod_change_type)
+        prod_titles=Projects.TITLES[prod_type].filter(func(t):return not S.projects.any(func(p):return p.type==prod_type and p.title==t))
+        prod_title=clampi(prod_title,0,maxi(0,prod_titles.size()-1))
+        txt(left,"作品名稱",21,225,465,33,18,MUTED)
+        if not prod_titles.is_empty():
+            select_field(left,prod_titles,prod_title,21,258,468,51,prod_change_title)
+        prod_owners=[]
+        for a in model.own():
+            if not S.meta.trainees.has(a.id) and (a.role==Projects.ROLES[prod_type] or a.sub==Projects.ROLES[prod_type]):
+                prod_owners.append(a.id)
+        prod_owner=clampi(prod_owner,0,maxi(0,prod_owners.size()-1))
+        txt(left,"主藝人",21,320,465,33,18,MUTED)
+        if not prod_owners.is_empty():
+            select_field(left,prod_owners.map(func(id):return model.label(model.person(id))),prod_owner,21,354,468,51,prod_change_owner)
+        else:txt(left,"沒有對應職涯的已出道藝人",21,354,468,51,19,ROSE)
+        btn(left,"建立企劃",21,456,468,62,prod_create if not prod_owners.is_empty() and not prod_titles.is_empty() else Callable(),GOLD,INK,22)
+    else:
+        var p=Projects.find(model,prod_id)
+        txt(left,"《"+p.title+"》",21,85,468,66,25,GOLD,true,LEFT,true)
+        var owner=model.person(p.owner)
+        doll(left,owner,155,159,177)
+        txt(left,model.label(owner),21,397,468,45,24,TEXT,true,CENTER)
+        txt(left,Projects.TYPES[p.type]+" · "+("已發表" if p.status=="released" else "製作中"),21,443,468,35,18,MINT,false,CENTER)
+        txt(left,"發表次數 "+str(p.attempts),21,482,468,37,18,MUTED,false,CENTER)
+    var right=box(ui,555,239,1018,546,P,20,LINE)
+    if prod_id<0:
+        txt(right,"製作流程",25,20,960,50,27,GOLD,true)
+        txt(right,"選擇作品與主藝人後，逐項安排製作。可同時進行沒有前置條件的階段。",25,88,959,87,22,TEXT,false,LEFT,true)
+        txt(right,"自己創作不需合作費，創作及後製時間為兩倍。也可找已發掘的藝人合作，讓不同人同時進行。",25,181,959,96,21,MUTED,false,LEFT,true)
+        txt(right,"單曲需完成作詞、作曲與錄歌。專輯需完成兩首歌及母帶。影視與節目需完成企劃、排練、拍攝及後製。",25,291,959,110,21,MUTED,false,LEFT,true)
+        txt(right,"發表有失敗機率。失敗會損失預算、人氣與聲望，需重做最後階段。",25,426,959,80,21,ROSE,false,LEFT,true)
+        return
+    var p=Projects.find(model,prod_id)
+    var defs=Projects.stages(int(p.type))
+    prod_step=clampi(prod_step,0,defs.size()-1)
+    txt(right,"製作階段",21,10,466,42,23,TEXT,true)
+    for i in defs.size():
+        var t=p.steps[i]
+        var state={"open":"待安排","running":"進行中","done":"完成"}[t.state]
+        if t.state=="open" and not Projects.ready(p,i):state="未解鎖"
+        var y=57+i*61
+        var c=box(right,18,y,467,56,Q,10,GOLD if i==prod_step else LINE)
+        txt(c,defs[i][0],12,2,245,48,19,TEXT,true)
+        txt(c,state,255,2,198,48,17,MINT if t.state=="done" else MUTED,false,RIGHT)
+        btn(c,"",0,0,467,56,prod_choose_step.bind(i),Color.TRANSPARENT)
+    var detail=box(right,503,16,496,509,Q,15,LINE)
+    var t=p.steps[prod_step]
+    var d=defs[prod_step]
+    txt(detail,d[0],17,12,461,48,25,GOLD,true)
+    txt(detail,"需求能力 · "+Model.SKILLS[d[1]],17,61,460,39,19,MINT)
+    if p.status=="released":
+        txt(detail,"作品已發表，可至藝人檔案查看成績。",17,114,460,100,21,TEXT,false,LEFT,true)
+    elif Projects.complete(p):
+        var quality=roundi(p.steps.reduce(func(sum,s):return sum+int(s.quality),0)/float(p.steps.size()))
+        var chance=clampi(42+int(quality*0.55)-int(p.attempts)*2,35,95)
+        txt(detail,"全部階段已完成",17,112,460,44,22,MINT,true)
+        txt(detail,"製作品質 %d · 成功率 %d%%"%[quality,chance],17,164,460,47,20,TEXT)
+        txt(detail,"發表費 "+cash(12000+int(p.type)*4500),17,215,460,44,19,MUTED)
+        btn(detail,"發表作品",17,411,460,65,prod_publish,GOLD,INK,23)
+    elif t.state=="running":
+        txt(detail,"進行中 · 剩餘 "+Schedule.remaining(t,S.clock.tick),17,115,460,60,20,TEXT)
+        txt(detail,model.label(model.person(t.who)),17,179,460,46,20,MINT)
+    elif t.state=="done":
+        txt(detail,"已完成 · 品質 "+str(t.quality),17,115,460,60,21,MINT)
+    elif not Projects.ready(p,prod_step):
+        txt(detail,"請先完成前置階段。",17,115,460,75,21,MUTED)
+    else:
+        prod_helpers_ids=[str(p.owner)]
+        var names=["自己製作"]
+        if not d[4]:
+            for a in S.people.values():
+                if a.id==p.owner or S.meta.trainees.has(a.id):continue
+                if a.kind!=3 and Scout.stage(model,a.id)==0:continue
+                prod_helpers_ids.append(a.id)
+                names.append(model.label(a)+" · "+cash(6000+int(a.stats[d[1]])*160))
+        prod_helper=clampi(prod_helper,0,names.size()-1)
+        txt(detail,"執行人員",17,108,460,35,18,MUTED)
+        select_field(detail,names,prod_helper,17,146,460,53,prod_choose_helper)
+        var duration=int(d[2])*(2 if prod_helper==0 and not d[4] else 1)
+        txt(detail,"時間 · %d 個時段"%duration,17,210,460,42,19,TEXT)
+        txt(detail,"合作費 · "+cash(0 if prod_helper==0 else 6000+int(model.person(prod_helpers_ids[prod_helper]).stats[d[1]])*160),17,257,460,43,19,MUTED)
+        if d[4]:txt(detail,"此階段由主藝人執行",17,306,460,44,18,MUTED)
+        btn(detail,"安排此階段",17,411,460,65,prod_assign,GOLD,INK,22)

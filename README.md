@@ -1,12 +1,12 @@
 # 星途製作人 STARMAKER
 
-Godot 4.8 經紀公司經營遊戲，版本 0.8.6。
+Godot 4.8 經紀公司經營遊戲，版本 0.8.7。
 
 ## Windows 與 macOS
 
-[下載桌面版](https://github.com/viruskingkk/STARMAKER/releases/tag/v0.8.6-desktop)
+[下載桌面版](https://github.com/viruskingkk/STARMAKER/releases/tag/v0.8.7-desktop)
 
-Windows 使用 64 位元版。macOS 提供 Intel 與 Apple Silicon 通用版。解壓縮後執行遊戲。macOS 版本未經 Apple 公證。
+Windows 提供 x64 版，macOS 提供 Intel 與 Apple Silicon 通用版。解壓縮後執行。macOS 版本未經 Apple 公證。
 
 ## Web 版
 
@@ -16,24 +16,22 @@ Windows 使用 64 位元版。macOS 提供 Intel 與 Apple Silicon 通用版。�
 
 ## 本版更新
 
-- 藝人檔案新增「全部作品」，可查看作品名稱、評分、成果指標與酬勞。公司最多保留最近 2,000 筆作品。
-- 藝人檔案可修改本名與藝名，保留原有作品和養成進度。
-- 葛萊美獎、奧斯卡及日間艾美獎顯示美國。國際獎項仍可接受各地作品。
-- 商店新增四款人氣商品，提供粉絲與主職人氣。每位藝人每天可使用一件道具。
-- 公司財務新增收入、支出與淨額，可按週、月、年切換並查看分類。遊戲採每週 7 天、每月 30 天、每年 360 天。
-- 舊存檔的歷史收支僅能依保留的日誌回補，介面會提示。
+- 安排休息時顯示休息中，完成後恢復體力。
+- 下一天依序推進早、午、晚，每時段都有事件機會。遇事件時先處理，然後繼續當日推進。
+- 新增負面事件與發表失敗。失敗會損失預算、人氣與聲望，需重做最後階段。
+- 企劃中心新增作品製作。單曲需作詞、作曲、錄歌，專輯需完成兩首歌及母帶。電影、影集、節目也有前置與後製流程。
+- 可自己製作或付費邀請已發掘藝人合作。自己負責可委託的階段需兩倍時間。
+- 擴充作品名稱，已完成的企劃名稱會從新選項移除。角色造型增加至 12 種髮型。
 
 ## 開發
 
-`godot/` 為 Godot 專案、素材與測試。以 Godot 4.8 匯入並執行。Web 匯出需要相同版本的匯出範本。
+`godot/` 為 Godot 專案、素材與測試。以 Godot 4.8 匯入並執行。匯出需相同版本的範本。
 
 ```bash
 godot --headless --path godot --editor --import --quit
-godot --headless --path godot --script res://tests/test_reports_archive.gd
+godot --headless --path godot --script res://tests/test_projects.gd
 godot --headless --path godot --export-release Web
 python3 scripts/build_pages.py build/web docs
 ```
 
-`docs/` 是 GitHub Pages 網頁版。Pages 來源為 main 分支根目錄，根頁會導向 docs/。大型遊戲檔分段下載並在瀏覽器組合。
-
-`art-source/` 保留典禮舞台原始圖與生成提示。根目錄的舊版 HTML/JavaScript 原型保留供參考。
+`docs/` 是 GitHub Pages 網頁版。大型遊戲檔分段下載並在瀏覽器組合。

@@ -85,12 +85,16 @@ func _draw():
         egg(xf+1,yf,7,4,Color("533853"))
         line(xf-3,yf-3,xf+2,yf-3,accent,1.8)
     draw_set_transform(Vector2(60+sway*.5,b)*v,0,Vector2(v*flip,v))
-    if hair>=2:
-        var length=118 if hair==3 else 102
+    if hair in [2,3,4,5,6,8,10,11]:
+        var length=124 if hair in [3,5,8,10] else (111 if hair in [4,6,11] else 102)
         for side in [-1,1]:
             line(33*side,60,38*side+beat*2,length-12,ink,27)
             line(33*side,60,38*side+beat*2,length-14,h.darkened(.17),22)
-            if hair==3: egg(32*side+beat*2,104,15,23,h.darkened(.2))
+            if hair in [3,8,10]: egg(32*side+beat*2,104,15,23,h.darkened(.2))
+        if hair in [5,6,11]:
+            egg(-37,30 if hair==5 else 55,17,28 if hair==5 else 34,h.darkened(.2))
+        if hair==10:
+            for j in 5:egg(-35-j%2*4,42+j*12,9,11,h if j%2==0 else h.darkened(.15))
     # Articulated arms
     for side in [-1,1]:
         var hand=Vector2(26*side+step*side*6,117-step*side*4)
@@ -170,6 +174,13 @@ func _draw():
         line(-2,-22,6,-39,h,8)
         if hair==0:
             shape([-38,-15,-48,-32,-29,-26,-26,-47,-8,-34,4,-51,18,-33,40,-36,36,-16],h)
+    elif hair==7:
+        shape([-38,-17,-26,-27,26,-27,38,-15,35,0,24,-5,12,-3,0,-5,-12,-3,-26,-5,-38,0],h)
+    elif hair in [5,6,8,10,11]:
+        shape([-39,-5,-30,-23,-6,-35,24,-31,39,-14,37,10,26,-8,10,-19,-4,-16,-22,-4,-35,7],h)
+        if hair in [5,11]:dot(-18,-34,10,h.darkened(.1))
+    elif hair==9:
+        shape([-42,-9,-38,-27,-21,-31,-10,-42,0,-31,16,-41,27,-28,40,-20,42,-3,29,-10,17,-6,7,-16,-5,-8,-16,-16,-32,-5],h)
     elif hair==1 or hair==4:
         shape([-38,-7,-6,-24,-15,-5,10,-16,19,-6,23,-17,39,2,29,-26,-22,-33],h)
     else:

@@ -21,6 +21,7 @@ const Awards=preload("res://scripts/awards.gd")
 const Showbiz=preload("res://scripts/showbiz.gd")
 const Catalog=preload("res://scripts/project_catalog.gd")
 const Finance=preload("res://scripts/finance.gd")
+const Projects=preload("res://scripts/projects.gd")
 const Archive=preload("res://scripts/career_archive.gd")
 var settling=false
 const FILE = "user://Studio_v08.json"
@@ -52,7 +53,7 @@ func enrich(p):
     return p
 
 func reset():
-    s = {"v":8,"finance":Finance.fresh(),"archive":[],"showbiz":Showbiz.fresh(),"scouting":Scout.fresh(),"founder":{"id":"","name":"","company":"星途經紀公司","mode":""},"awards":Awards.fresh(),"clock":Schedule.fresh(),"meta":Production.fresh(),"day":1,"funds":1500000,"rep":0,"rooms":[1,1,1,0,0,0],"people":{},"log":[],"balance":[],"serial":1,"done":[],"deals":0,"scouts":0,"sound":true,"seed":3536}
+    s = {"v":8,"finance":Finance.fresh(),"archive":[],"showbiz":Showbiz.fresh(),"scouting":Scout.fresh(),"founder":{"id":"","name":"","company":"星途經紀公司","mode":""},"awards":Awards.fresh(),"clock":Schedule.fresh(),"projects":[],"meta":Production.fresh(),"day":1,"funds":1500000,"rep":0,"rooms":[1,1,1,0,0,0],"people":{},"log":[],"balance":[],"serial":1,"done":[],"deals":0,"scouts":0,"sound":true,"seed":3536}
     for src in catalog.artists:
         var a = src.duplicate(true)
         for k in a.keys():
@@ -171,7 +172,7 @@ func found_company(owner_name,company,gender,role,mode,stats,portrait):
     a.name=owner_name
     a.gender=gender
     a.role=role
-    a.face=portrait if portrait>=0 and portrait<=100 else 99+gender
+    a.face=portrait if portrait>=0 and portrait<150 else 99+gender
     a.hair=3 if gender==0 else 0
     a.color=0
     a.stats=stats.duplicate()
@@ -258,7 +259,11 @@ func rest(id):
     var a=person(id)
     var why=reason(a,"rest")
     if why!="": return fail(why)
-    a.used=s.day
+    return Schedule.rest(self,id)
+
+func finish_rest(id):
+    var a=person(id)
+    a.used=s.day-1
     a.fatigue=maxi(a.fatigue-45,0)
     a.mood=mini(100,a.mood+18)
     a.place=0
@@ -426,6 +431,18 @@ func advance_day(count=1):
         if not s.meta.pending.is_empty():break
     return good("進入第 %d 天%s" % [s.day,"，有新事件待處理" if not s.meta.pending.is_empty() else ""])
 
+func next_full_day():
+    if not s.meta.pending.is_empty():return fail("請先處理隨機事件")
+    s.clock.advance_target=(int(s.clock.tick)/3+1)*3
+    return resume_day()
+
+func resume_day():
+    var r=good("")
+    while int(s.clock.get("advance_target",0))>int(s.clock.tick) and s.meta.pending.is_empty():
+        r=advance_shift()
+    if int(s.clock.get("advance_target",0))<=int(s.clock.tick):s.clock.advance_target=0
+    return r
+
 func advance_shift():
     return Schedule.step(self)
 
@@ -539,7 +556,7 @@ func valid3(x):
     var base=enrich(catalog.artists[0].duplicate(true))
     for field in base:
         if base[field] is float: base[field]=int(base[field])
-    var limits={"kind":3,"role":3,"hair":4,"color":6,"eyes":3,"skin":4,"outfit":7,"trait":4,"place":5,"face":149,"mood":100,"fatigue":100,"bond":100}
+    var limits={"kind":3,"role":3,"hair":11,"color":6,"eyes":3,"skin":4,"outfit":7,"trait":4,"place":5,"face":149,"mood":100,"fatigue":100,"bond":100}
     for key in x.people:
         var a=x.people[key]
         if not a is Dictionary or not typed(a,base) or key!=a.id: return false
@@ -561,7 +578,7 @@ func valid3(x):
     if not x.founder is Dictionary or not typed(x.founder,{"id":"","name":"","company":"","mode":""}):return false
     if x.founder.company.length()>24 or x.founder.name.length()>24 or x.founder.mode not in ["","custom","preset"]:return false
     if x.founder.id!="" and (x.founder.id!="BOSS" or not x.people.has("BOSS") or x.people.BOSS.kind!=3):return false
-    return count>=1 and count<=MAX_PEOPLE+1 and not x.people.has("U"+str(x.serial)) and Production.valid(x.meta,self,x) and Schedule.valid(x.clock,self,x) and Awards.valid(x.awards,self,x) and Scout.valid(x.get("scouting"),self,x) and Showbiz.valid(x.get("showbiz"),self,x) and Finance.valid(x.get("finance"),self,x) and Archive.valid(x.get("archive"),self,x)
+    return count>=1 and count<=MAX_PEOPLE+1 and not x.people.has("U"+str(x.serial)) and Production.valid(x.meta,self,x) and Schedule.valid(x.clock,self,x) and Awards.valid(x.awards,self,x) and Scout.valid(x.get("scouting"),self,x) and Showbiz.valid(x.get("showbiz"),self,x) and Finance.valid(x.get("finance"),self,x) and Archive.valid(x.get("archive"),self,x) and Projects.valid(x.get("projects"),self,x)
 
 func restore_data(raw):
     if not raw is String or raw.length()>5000000: return false
@@ -607,6 +624,8 @@ func restore_data(raw):
                     x.people[id].agency=x.founder.company
                     count+=1
         x["v"]=8
+    if x.get("v",0)==8 and not x.has("projects"):x["projects"]=[] 
+    if x.get("v",0)==8 and x.get("clock") is Dictionary and not x.clock.has("advance_target"):x.clock["advance_target"]=0
     if x.get("v",0)==8 and not x.has("finance"):x["finance"]=Finance.recover(x.get("log",[]),int(x.get("day",1)))
     if x.get("v",0)==8 and not x.has("archive"):x["archive"]=Archive.recover(x.get("people",{}))
     if x.get("v",0)==8 and not x.has("showbiz"):x["showbiz"]=Showbiz.fresh()

@@ -21,8 +21,8 @@ func _initialize():
     for role in 4:
         for tier in 7:
             var opts=J.options(role,tier)
-            check(opts.size()==4 and opts[0].title!=opts[1].title,"catalog choices")
-    check(not g.book("S01",0,0,"",9).ok,"bad project rejected")
+            check(opts.size()>4 and opts[0].title!=opts[1].title,"catalog choices")
+    check(not g.book("S01",0,0,"",999).ok,"bad project rejected")
     check(g.book("S01",0,0,"",0).ok,"lyric project booked")
     check(C.activity(g,"S01").label=="正在作詞中","specific activity")
     step(g,3)

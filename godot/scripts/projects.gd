@@ -1,0 +1,167 @@
+extends RefCounted
+# Independent productions. Each stage reserves one artist for its own time window.
+const Archive=preload("res://scripts/career_archive.gd")
+const TYPES=["單曲","專輯","電影","影集","節目"]
+const ROLES=[0,0,1,2,3]
+const TITLES=[
+ ["月光把我靜音","你的已讀像副歌","便利商店的星星","失戀請按重播","凌晨三點的烏龍茶","銀河系已讀不回","雨傘忘在副歌裡","今天也想當主唱","冰箱裡的情歌","最後一班月球車","隔壁的貓在和聲","把夏天調成靜音","海風替你回信","秋天的耳機","沒有寄出的旋律","晚安之前再唱一次","一百種晚霞","車站最後一首歌","把雨唱成晴天","凌晨的空房間","月台上的星光","日出前的我們","慢慢靠近地平線","重播你的名字"],
+ ["城市回聲","萬象巡光","星海航線","無界聲場","遠方來信","萬星之夜","透明的季節","漂流唱片","雲端合唱","日落之後","午夜收藏室","微光電台"],
+ ["我在片場當路人","這班車不去月球","房東是隻外星人","消失的便當盒","逆光的第三封信","海港沒有星期一","全城都在找鑰匙","雨夜便利店","最後一張電影票","我的導演是鄰居","阿嬤的超能力","有鬼請先抽號碼牌","零時航班","極光邊境","兩座山之間","浮光之城","午夜洗衣店","雨季的列車"],
+ ["隔壁那位又遲到","總裁今天不加班","我們在第九集相遇","房東請回答","戀愛從電梯故障開始","雨停之前別下班","實習生不是外星人","週五的失憶日記","巷口偵探事務所","今天也在等開拍","全班都叫我班長","咖啡涼了才告白","時間旅店","最後的花園"],
+ ["今晚誰來接話","主持人不要搶鏡","這題我真的不會","週末不打烊","明星來我家修電腦","廚房裡的秘密","全場笑到忘記廣告","一日總經理又來了","星光請就位","來賓請不要劇透","猜錯就請喝珍奶","我們先進廣告","城市開麥","世界舞台獎"]
+]
+# [label, skill, base shifts, prerequisite indices, owner required]
+const STAGES=[
+ [["作詞",6,2,[],false],["作曲",6,3,[],false],["錄歌",0,3,[0,1],true]],
+ [],
+ [["劇本開發",6,4,[],false],["角色準備",2,3,[],true],["正式拍攝",2,9,[0,1],true],["剪輯後製",6,4,[2],false]],
+ [["影集劇本",6,5,[],false],["角色排練",2,4,[],true],["分集拍攝",2,15,[0,1],true],["剪輯交片",6,6,[2],false]],
+ [["節目企劃",6,3,[],false],["主持彩排",3,2,[],true],["正式錄影",4,4,[0,1],true],["節目後製",6,3,[2],false]]
+]
+const ALBUM_FINISH=["專輯混音與母帶",6,4,[2,5],false]
+static func stages(type):
+    if type==1:
+        var out=STAGES[0].duplicate(true)
+        out.append_array([["第二首作詞",6,2,[],false],["第二首作曲",6,3,[],false],["第二首錄歌",0,3,[3,4],true]])
+        out.append(ALBUM_FINISH.duplicate())
+        return out
+    return STAGES[type].duplicate(true)
+static func ready(p,i):
+    var defs=stages(int(p.type))
+    if i<0 or i>=defs.size() or p.steps[i].state!="open":return false
+    for dep in defs[i][3]:
+        if p.steps[dep].state!="done":return false
+    return true
+static func busy(g,id):
+    for p in g.s.projects:
+        for t in p.steps:
+            if t.state=="running" and t.who==id:return true
+    return false
+static func activity(g,id):
+    for p in g.s.projects:
+        var defs=stages(int(p.type))
+        for i in p.steps.size():
+            var t=p.steps[i]
+            if t.state=="running" and t.who==id:
+                return {"label":"正在"+defs[i][0]+"中","left":g.Schedule.remaining(t,g.s.clock.tick),"type":"production"}
+    return {}
+static func find(g,id):
+    for p in g.s.projects:
+        if p.id==id:return p
+    return {}
+static func create(g,owner,type,title):
+    if type<0 or type>=TYPES.size() or not TITLES[type].has(title):return g.fail("作品名稱無效")
+    var a=g.person(owner)
+    if a.is_empty() or a.kind!=3 or g.s.meta.trainees.has(owner):return g.fail("請選擇已出道的旗下藝人")
+    if a.role!=ROLES[type] and a.sub!=ROLES[type]:return g.fail("需具備對應主職或副職")
+    if g.s.projects.size()>=100:return g.fail("製作企劃已達上限")
+    for p in g.s.projects:
+        if p.owner==owner and p.status=="draft":return g.fail("此藝人已有製作中的企劃")
+        if p.title==title and p.type==type:return g.fail("此作品名稱已使用，請選擇其他名稱")
+    var steps=[]
+    for d in stages(type):steps.append({"state":"open","who":"","end":0,"quality":0})
+    var id=int(g.s.clock.serial)
+    g.s.clock.serial+=1
+    g.s.projects.append({"id":id,"owner":owner,"type":type,"title":title,"status":"draft","steps":steps,"attempts":0,"day":g.s.day})
+    g.logit("立項","《"+title+"》",0)
+    return {"ok":true,"msg":"已建立製作企劃","id":id}
+static func assign(g,id,i,helper=""):
+    var p=find(g,id)
+    if p.is_empty() or p.status!="draft" or not ready(p,i):return g.fail("前置階段尚未完成")
+    var d=stages(int(p.type))[i]
+    if d[4] and helper!="":return g.fail("此階段需由主藝人執行")
+    var who=p.owner if helper=="" else helper
+    var a=g.person(who)
+    if a.is_empty() or (a.kind!=3 and g.Scout.stage(g,who)==0):return g.fail("合作藝人尚未發掘")
+    if g.Schedule.occupied(g,who) or g.Showbiz.conflict(g,who,int(g.s.clock.tick),int(g.s.clock.tick)+int(d[2])*2):return g.fail("藝人已有排程")
+    if a.kind==3 and g.reason(a,"train")!="":return g.fail(g.reason(a,"train"))
+    if who==p.owner and helper!="":return g.fail("請選擇自己創作")
+    var fee=0 if who==p.owner else 6000+int(a.stats[d[1]])*160
+    if g.s.funds<fee:return g.fail("合作費不足")
+    var duration=int(d[2])*(2 if who==p.owner and not d[4] else 1)
+    var t=p.steps[i]
+    t.state="running"
+    t.who=who
+    t.end=int(g.s.clock.tick)+duration
+    t.fee=fee
+    t.start=int(g.s.clock.tick)
+    if fee>0:g.logit("製作合作","《"+p.title+"》 · "+d[0],-fee)
+    else:g.logit("製作排程","《"+p.title+"》 · "+d[0],0)
+    return g.good("已安排 "+d[0])
+static func tick(g):
+    for p in g.s.projects:
+        if p.status!="draft":continue
+        var defs=stages(int(p.type))
+        for i in p.steps.size():
+            var t=p.steps[i]
+            if t.state!="running" or int(t.end)>int(g.s.clock.tick):continue
+            var a=g.person(t.who)
+            var skill=int(defs[i][1])
+            t.quality=clampi(roundi(a.stats[skill]*0.72+a.mood*0.2-a.fatigue*0.12+g.roll(13)),10,100)
+            t.state="done"
+            if a.kind==3:
+                g.gain_skill(a,skill,12)
+                a.fatigue=mini(100,a.fatigue+10)
+                a.used=g.s.day-1
+            g.logit("製作完成","《"+p.title+"》 · "+defs[i][0],0)
+static func complete(p):
+    return p.steps.all(func(t):return t.state=="done")
+static func publish(g,id):
+    var p=find(g,id)
+    if p.is_empty() or p.status!="draft" or not complete(p):return g.fail("所有製作階段完成後才能發表")
+    var a=g.person(p.owner)
+    var quality=roundi(p.steps.reduce(func(sum,t):return sum+int(t.quality),0)/float(p.steps.size()))
+    var fee=12000+int(p.type)*4500
+    if g.s.funds<fee:return g.fail("發表預算不足")
+    g.logit("發表支出","《"+p.title+"》",-fee)
+    p.attempts+=1
+    var chance=clampi(42+int(quality*0.55)-int(p.attempts-1)*2,35,95)
+    if g.roll(100)>=chance:
+        p.last_result="發表失敗"
+        var lost=mini(int(a.fans),maxi(80,int(a.fans*0.015)))
+        a.fans-=lost
+        a.mood=maxi(0,a.mood-8)
+        a.reputation=maxi(0,a.reputation-3)
+        g.s.rep=maxi(0,g.s.rep-2)
+        # Rework the final stage before another attempt.
+        var last=p.steps.size()-1
+        p.steps[last]={"state":"open","who":"","end":0,"quality":0}
+        g.logit("發表失敗","《"+p.title+"》 · 粉絲 -"+str(lost)+"，需重做最後階段",0)
+        return {"ok":false,"msg":"發表失敗，已扣除預算與部分人氣。重做最後階段後可再發表。"}
+    p.status="released"
+    p.last_result="發表成功"
+    var role=int(ROLES[p.type])
+    var fans=quality*(35+int(p.type)*12)
+    var pay=roundi((30000+int(p.type)*18000)*pow(quality/65.0,1.5))
+    a.fans+=fans
+    a.fame[role]+=fans
+    a.credits[role]+=1
+    a.xp[role]+=20
+    a.earned+=pay
+    a.mood=mini(100,a.mood+4)
+    g.s.rep+=maxi(1,int(quality/20))
+    var r={"ok":true,"id":a.id,"name":g.label(a),"msg":"《"+p.title+"》","day":g.s.day,"role":role,"guest":"","pay":pay,"gross":pay,"fee":0,"fans":fans,"score":quality,"metric_name":"發表評價","metric_value":quality,"metric_unit":"分"}
+    a.works.push_front(r)
+    if a.works.size()>64:a.works.pop_back()
+    Archive.record(g,a.id,r)
+    g.Awards.record(g,{"id":p.id,"members":[a.id],"partner":"","group":"","role":role,"tier":0},r)
+    g.Production.mark(g,"jobs")
+    g.logit("作品發表",g.label(a)+" · 《"+p.title+"》",pay)
+    return {"ok":true,"msg":"《"+p.title+"》發表成功 · 評價 "+str(quality)}
+static func valid(rows,g,x):
+    if not rows is Array or rows.size()>100:return false
+    var ids={}
+    for p in rows:
+        if not p is Dictionary or not g.bounded(p.get("id"),1,int(x.clock.serial)-1) or ids.has(p.id):return false
+        ids[p.id]=true
+        if not x.people.has(p.get("owner")) or not g.bounded(p.get("type"),0,4) or p.get("status") not in ["draft","released"]:return false
+        if not p.get("title") is String or not TITLES[int(p.type)].has(p.title) or not g.bounded(p.get("attempts"),0,10000):return false
+        p.id=int(p.id)
+        p.type=int(p.type)
+        p.attempts=int(p.attempts)
+        if not p.get("steps") is Array or p.steps.size()!=stages(int(p.type)).size():return false
+        for t in p.steps:
+            if not t is Dictionary or t.get("state") not in ["open","running","done"]:return false
+            if t.state=="running" and (not x.people.has(t.get("who")) or not g.bounded(t.get("end"),int(x.clock.tick)+1,int(x.clock.tick)+100)):return false
+            if not g.bounded(t.get("quality"),0,100):return false
+    return true

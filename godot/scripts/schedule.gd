@@ -6,6 +6,7 @@ const VENUES=[0,1,2,3]
 # Production commitments measured in half-day-style game shifts, three per day.
 const Showbiz=preload("res://scripts/showbiz.gd")
 const Catalog=preload("res://scripts/project_catalog.gd")
+const Projects=preload("res://scripts/projects.gd")
 const Jobs=preload("res://scripts/career_jobs.gd")
 const MAX_DURATION=135
 static func duration(role,tier,group=""):
@@ -17,10 +18,10 @@ static func phase(j,tick):
     if f<0.84:return "正式製作"
     return "收尾交件"
 static func fresh(day=1):
-    return {"tick":(day-1)*3,"active":[],"training":[],"history":[],"serial":1}
+    return {"tick":(day-1)*3,"active":[],"training":[],"history":[],"serial":1,"advance_target":0}
 
 static func busy(g,id):
-    if not Showbiz.current(g,id).is_empty():return true
+    if Projects.busy(g,id) or not Showbiz.current(g,id).is_empty():return true
     for j in g.s.clock.active:
         if id in j.members or id==j.partner:return true
     return false
@@ -43,8 +44,11 @@ static func remaining(t,tick):
 static func activity(g,id):
     var ceremony=Showbiz.current(g,id)
     if not ceremony.is_empty():return {"label":"正在"+Showbiz.Awards.SERIES[int(ceremony.series)][0]+Showbiz.kind_name(ceremony.kind)+"中","left":remaining({"end":Showbiz.start(ceremony)+3},g.s.clock.tick),"type":"ceremony"}
+    var project=Projects.activity(g,id)
+    if not project.is_empty():return project
     var t=training(g,id)
     if not t.is_empty():
+        if t.get("rest",false):return {"label":"休息中","left":remaining(t,g.s.clock.tick),"type":"rest"}
         var label="團體排練" if t.group!="" else g.SKILLS[int(t.skill)]+"練習"
         return {"label":"正在"+label+"中","left":remaining(t,g.s.clock.tick),"type":"training"}
     for j in g.s.clock.active:
@@ -60,6 +64,13 @@ static func activity(g,id):
 
 static func reserved(g,id):
     return occupied(g,id)
+
+static func rest(g,id):
+    if occupied(g,id) or Showbiz.conflict(g,id,int(g.s.clock.tick),int(g.s.clock.tick)+3-int(g.s.clock.tick)%3):return g.fail("藝人已有排程")
+    var tick=int(g.s.clock.tick)
+    g.s.clock.training.append({"members":[id],"skill":0,"group":"","rest":true,"start":tick,"end":tick+3-tick%3})
+    g.logit("安排休息",g.label(g.person(id))+" 正在休息",0)
+    return g.good("已安排休息，今日結束後恢復體力")
 
 static func train(g,members,skill,group=""):
     for id in members:
@@ -130,7 +141,8 @@ static func step(g):
     g.s.clock.training=training_left
     for t in training_done:
         g.settling=true
-        if t.group!="":
+        if t.get("rest",false):g.finish_rest(t.members[0])
+        elif t.group!="":
             for i in g.s.meta.groups.size():
                 if g.s.meta.groups[i].name==t.group:g.Production.group_action(g,i,true)
         else:g.finish_training(t.members[0],int(t.skill))
@@ -157,6 +169,8 @@ static func step(g):
         else:
             if j.fee>0:g.logit("合作退款","通告取消，退回預付費",j.fee)
             g.s.clock.history.push_front({"job":j,"result":r,"day":g.s.day})
+    Projects.tick(g)
+    g.Production.event_shift(g)
     while g.s.clock.history.size()>40:g.s.clock.history.pop_back()
     return g.good("已推進至 "+SHIFTS[g.s.clock.tick%3]+("，工作已結算" if not completed.is_empty() else ""))
 
@@ -165,6 +179,7 @@ static func valid(c,g,x):
     if not g.bounded(c.tick,0,3000000) or int(c.tick/3)+1!=x.day or not g.bounded(c.serial,1,100000000):return false
     if not c.get("training") is Array or c.training.size()>24:return false
     if not c.active is Array or not c.history is Array or c.active.size()>24 or c.history.size()>40:return false
+    if not g.bounded(c.get("advance_target",0),0,int(c.tick)+3):return false
     c.tick=int(c.tick)
     c.serial=int(c.serial)
     var used={}

@@ -1,4 +1,5 @@
 extends RefCounted
+const Production=preload("res://scripts/projects.gd")
 # Curated fictional commissions. Each option is a binding contract, not just a preview.
 const TITLES=[
  ["月光把我靜音","你的已讀像副歌","便利商店的星星","失戀請按重播","凌晨三點的烏龍茶","銀河系已讀不回","雨傘忘在副歌裡","今天也想當主唱","冰箱裡的情歌","最後一班月球車","隔壁的貓在和聲","把夏天調成靜音"],
@@ -27,13 +28,22 @@ const FILM_TASKS=[
 const HOST_TASKS=[["棚內主持",3],["綜藝錄影",4],["現場主持",3],["訪談主持",3]]
 static func options(role,tier):
     var out=[]
-    for i in 4:
-        var title=TITLES[role][(tier*3+i)%TITLES[role].size()]
-        var task=TASKS[tier][i] if role==0 else (HOST_TASKS[i] if role==3 else FILM_TASKS[tier][i])
+    var pool=TITLES[role].duplicate()
+    for title in Production.TITLES[[0,2,3,4][role]]:
+        if not pool.has(title):pool.append(title)
+    var ordered=[]
+    # Preserve the first four indices used by v0.8.6 saved bookings.
+    for i in 4:ordered.append(TITLES[role][(tier*3+i)%TITLES[role].size()])
+    for title in pool:
+        if not ordered.has(title):ordered.append(title)
+    for i in ordered.size():
+        var n=i%4
+        var task=TASKS[tier][n] if role==0 else (HOST_TASKS[n] if role==3 else FILM_TASKS[tier][n])
         if role==2:task=[task[0].replace("長片","長篇").replace("跨國拍攝","跨國影集").replace("大片拍攝","旗艦影集").replace("影展電影","影集"),task[1]]
         if role==3 and tier>=4:task=["盛典主持",3]
-        out.append({"title":"《"+title+"》","task":task[0],"skill":task[1]})
+        out.append({"title":"《"+ordered[i]+"》","task":task[0],"skill":task[1]})
     return out
 static func pick(role,tier,index):
-    if role<0 or role>3 or tier<0 or tier>6 or index<0 or index>=4:return {}
-    return options(role,tier)[index]
+    if role<0 or role>3 or tier<0 or tier>6 or index<0:return {}
+    var opts=options(role,tier)
+    return opts[index] if index<opts.size() else {}
