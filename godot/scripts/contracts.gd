@@ -45,6 +45,7 @@ static func submit(g,id,amount,years,renew=false,accepted=false):
     a.expiry=end
     a["deal"]={"bonus":amount,"years":years,"start":int(g.s.day),"end":end,"buyout":fee}
     var label="續約" if renew else ("轉會" if transfer else "簽約")
+    if not renew:g.Press.offer(g,2,g.label(a),[id])
     g.logit(label+"簽約金",g.label(a)+" · "+str(years)+" 年",-amount)
     if fee>0:g.logit("轉會費",g.label(a)+" · "+str(years)+" 年",-fee)
     if not renew and not transfer:g.Production.mark(g,"signed")

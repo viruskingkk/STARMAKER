@@ -22,7 +22,7 @@ static func fresh(day=1):
     return {"tick":(day-1)*3,"active":[],"training":[],"history":[],"serial":1,"advance_target":0}
 
 static func busy(g,id):
-    if Projects.busy(g,id) or not Showbiz.current(g,id).is_empty():return true
+    if g.Press.busy(g,id) or Projects.busy(g,id) or not Showbiz.current(g,id).is_empty():return true
     for j in g.s.clock.active:
         if id in j.members or id==j.partner:return true
     return false
@@ -43,6 +43,8 @@ static func remaining(t,tick):
     return (str(days)+" 天 " if days>0 else "")+(str(hours)+" 小時" if hours>0 else "")
 
 static func activity(g,id):
+    for o in g.s.press:
+        if o.status=="booked" and id in o.members:return {"label":"正在"+g.Press.LABELS[o.kind]+"中","left":remaining(o,g.s.clock.tick),"type":"press"}
     var ceremony=Showbiz.current(g,id)
     if not ceremony.is_empty():return {"label":"正在"+Showbiz.Awards.SERIES[int(ceremony.series)][0]+Showbiz.kind_name(ceremony.kind)+"中","left":remaining({"end":Showbiz.start(ceremony)+3},g.s.clock.tick),"type":"ceremony"}
     var project=Projects.activity(g,id)
@@ -171,12 +173,15 @@ static func step(g):
         if r.get("ok",false):
             if (j.venue==4 and j.role==0 and not j.has("biz")) or (j.has("biz") and int(j.biz)==4):
                 g.Business.concert_merch(g,j,r)
-            if not j.has("biz"):g.Awards.record(g,j,r)
+            if not j.has("biz"):
+                g.Awards.record(g,j,r)
+                g.Press.offer(g,0,str(r.get("msg","通告作品")),j.members)
             g.s.clock.history.push_front({"job":j,"result":r,"day":g.s.day})
         else:
             if j.fee>0:g.logit("合作退款","通告取消，退回預付費",j.fee)
             g.s.clock.history.push_front({"job":j,"result":r,"day":g.s.day})
     Projects.tick(g)
+    g.Press.tick(g)
     if g.s.clock.tick%3==0:g.Delegation.run(g)
     g.Production.event_shift(g)
     while g.s.clock.history.size()>40:g.s.clock.history.pop_back()
@@ -192,7 +197,7 @@ static func valid(c,g,x):
     c.serial=int(c.serial)
     var used={}
     for j in c.active:
-        if not j is Dictionary or not j.has("members") or not j.members is Array or j.members.is_empty() or j.members.size()>5:return false
+        if not j is Dictionary or not j.has("members") or not j.members is Array or j.members.is_empty() or j.members.size()>10:return false
         if not g.bounded(j.get("id"),1,int(c.serial)-1) or not g.bounded(j.get("role"),0,3) or not g.bounded(j.get("tier"),0,6) or not g.bounded(j.get("venue"),0,4):return false
         if not g.bounded(j.get("start"),0,int(c.tick)) or not g.bounded(j.get("end"),int(c.tick)+1,int(c.tick)+MAX_DURATION):return false
         if not g.bounded(j.get("fee"),0,10000000) or not j.get("partner") is String or not j.get("group") is String:return false
@@ -205,7 +210,7 @@ static func valid(c,g,x):
         if j.has("biz") and not g.bounded(j.biz,0,Business.KINDS.size()-1):return false
         if j.has("signing") and not g.bounded(j.signing,0,10000000):return false
     for t in c.training:
-        if not t is Dictionary or not t.get("members") is Array or t.members.is_empty() or t.members.size()>5:return false
+        if not t is Dictionary or not t.get("members") is Array or t.members.is_empty() or t.members.size()>10:return false
         if not g.bounded(t.get("skill"),0,7) or not t.get("group") is String:return false
         if not g.bounded(t.get("start"),0,int(c.tick)) or not g.bounded(t.get("end"),int(c.tick)+1,int(c.tick)+3):return false
         for id in t.members:

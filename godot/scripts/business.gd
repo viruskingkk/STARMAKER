@@ -150,7 +150,7 @@ static func valid(b,g,x):
     if b.merch.size()>50 or b.history.size()>100:return false
     for m in b.merch:
         if not m is Dictionary or not g.bounded(m.get("id"),1,int(b.serial)-1) or not g.bounded(m.get("goods"),0,GOODS.size()-1):return false
-        if not m.get("members") is Array or m.members.is_empty() or m.members.size()>5:return false
+        if not m.get("members") is Array or m.members.is_empty() or m.members.size()>10:return false
         for k in ["id","goods","stock","sold","revenue","price"]:m[k]=int(m[k]) if g.num(m.get(k)) else m.get(k)
         for id in m.members:
             if not x.people.has(id):return false

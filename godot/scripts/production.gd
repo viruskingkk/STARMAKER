@@ -250,7 +250,7 @@ static func create_group(g,name,members):
     name=str(name).strip_edges()
     if name.length()<2 or name.length()>16:return g.fail("團名需為 2 至 16 個字")
     if g.s.meta.groups.size()>=4:return g.fail("最多成立 4 團")
-    if members.size()<2 or members.size()>5:return g.fail("請選 2 至 5 位歌手")
+    if members.size()<2 or members.size()>10:return g.fail("請選 2 至 10 位歌手")
     for group in g.s.meta.groups:
         if group.name==name:return g.fail("團名已使用")
     var eligible=candidates(g).map(func(a):return a.id)
@@ -262,8 +262,37 @@ static func create_group(g,name,members):
             if group.members.has(id):return g.fail("成員已加入其他團體")
     if g.s.funds<25000:return g.fail("成立費用 $25,000")
     g.s.meta.groups.append({"name":name,"members":members.duplicate(),"cohesion":20,"shows":0,"fans":0})
+    g.Press.offer(g,1,name,members)
     g.logit("團體成立",name+" 正式成立",-25000)
     return g.good(name+" 已成立")
+
+static func update_group(g,index,members):
+    if index<0 or index>=g.s.meta.groups.size():return g.fail("找不到團體")
+    var group=g.s.meta.groups[index]
+    if g.s.press.any(func(o):return o.kind==1 and o.title==group.name and o.status=="booked"):return g.fail("團體發布會進行中")
+    if members.size()<2 or members.size()>10:return g.fail("請選 2 至 10 位歌手")
+    if g.s.clock.active.any(func(j):return j.group==group.name) or g.s.clock.training.any(func(t):return t.group==group.name):
+        return g.fail("團體有進行中的行程")
+    var eligible=candidates(g).map(func(a):return a.id)
+    var seen={}
+    for id in members:
+        if not id in eligible or seen.has(id):return g.fail("成員不符資格或重複")
+        seen[id]=true
+        for other in g.s.meta.groups:
+            if other.name!=group.name and id in other.members:return g.fail("成員已加入其他團體")
+    var changed=group.members.filter(func(id):return not id in members)
+    changed.append_array(members.filter(func(id):return not id in group.members))
+    for id in changed:
+        if g.Schedule.occupied(g,id):return g.fail("異動成員目前有排程")
+    if changed.is_empty():return g.good("團體名單未變更")
+    group.members=members.duplicate()
+    for o in g.s.press:
+        if o.kind==1 and o.title==group.name and o.status=="open":o.members=members.duplicate()
+    group.cohesion=maxi(0,int(group.cohesion)-5)
+    if group.has("chem"):
+        for k in Business.CHEM:group.chem[k]=maxi(0,int(group.chem[k])-5)
+    g.logit("團體成員異動",group.name+" · "+str(members.size())+" 人",0)
+    return g.good("已更新團體成員")
 
 static func group_reason(g,index,action):
     if index<0 or index>=g.s.meta.groups.size():return "請先成立團體"
@@ -350,6 +379,9 @@ static func disband(g,index):
         if j.group==name:return g.fail("團體工作進行中，無法解散")
     for t in g.s.clock.get("training",[]):
         if t.group==name:return g.fail("團體排練進行中，無法解散")
+    if g.s.press.any(func(o):return o.kind==1 and o.title==name and o.status=="booked"):return g.fail("團體發布會進行中")
+    for o in g.s.press:
+        if o.kind==1 and o.title==name and o.status=="open":o.status="skipped"
     g.s.meta.groups.remove_at(index)
     g.logit("團體解散",name,0)
     return g.good(name+" 已解散")
@@ -418,7 +450,7 @@ static func valid(m,g,x):
     var used={}
     for group in m.groups:
         if not group is Dictionary or not group.get("name") is String or group.name.length()>16 or not group.get("members") is Array:return false
-        if group.members.size()<2 or group.members.size()>5 or not g.bounded(group.get("cohesion"),0,100) or not g.bounded(group.get("shows"),0,100000000) or not g.bounded(group.get("fans"),0,100000000000):return false
+        if group.members.size()<2 or group.members.size()>10 or not g.bounded(group.get("cohesion"),0,100) or not g.bounded(group.get("shows"),0,100000000) or not g.bounded(group.get("fans"),0,100000000000):return false
         for id in group.members:
             if not people.has(id) or people[id].kind!=3 or (people[id].role!=0 and people[id].sub!=0) or m.trainees.has(id) or used.has(id):return false
             used[id]=true

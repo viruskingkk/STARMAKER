@@ -25,6 +25,7 @@ const Business=preload("res://scripts/business.gd")
 const Projects=preload("res://scripts/projects.gd")
 const Archive=preload("res://scripts/career_archive.gd")
 const Contracts=preload("res://scripts/contracts.gd")
+const Press=preload("res://scripts/press.gd")
 const Delegation=preload("res://scripts/delegation.gd")
 var settling=false
 var preview_queue=[]
@@ -58,13 +59,19 @@ func enrich(p):
 
 func reset():
     preview_queue.clear()
-    s = {"delegations":{},"v":8,"finance":Finance.fresh(),"archive":[],"showbiz":Showbiz.fresh(),"scouting":Scout.fresh(),"founder":{"id":"","name":"","company":"星途經紀公司","mode":""},"awards":Awards.fresh(),"clock":Schedule.fresh(),"projects":[],"biz":Business.fresh(),"meta":Production.fresh(),"day":1,"funds":1500000,"rep":0,"rooms":[1,1,1,0,0,0],"people":{},"log":[],"balance":[],"serial":1,"done":[],"deals":0,"scouts":0,"sound":true,"seed":3536}
+    s = {"press":[],"delegations":{},"v":8,"finance":Finance.fresh(),"archive":[],"showbiz":Showbiz.fresh(),"scouting":Scout.fresh(),"founder":{"id":"","name":"","company":"星途經紀公司","mode":""},"awards":Awards.fresh(),"clock":Schedule.fresh(),"projects":[],"biz":Business.fresh(),"meta":Production.fresh(),"day":1,"funds":1500000,"rep":0,"rooms":[1,1,1,0,0,0],"people":{},"log":[],"balance":[],"serial":1,"done":[],"deals":0,"scouts":0,"sound":true,"seed":3536}
     for src in catalog.artists:
         var a = src.duplicate(true)
         for k in a.keys():
             if a[k] is float: a[k]=int(a[k])
         for j in 8: a.stats[j]=int(a.stats[j])
-        s.people[a.id]=enrich(a)
+        a=enrich(a)
+        if a.kind in [1,2]:
+            a["prior_works"]=Archive.prior(a)
+            a.credits[int(a.role)]=a.prior_works.size()
+            a.fame[int(a.role)]=a.prior_works.size()*800
+            a.xp[int(a.role)]=a.prior_works.size()*15
+        s.people[a.id]=a
     logit("開業","語晴、嶼辰與知夏已加入公司。點選人物可查看檔案。",0)
 
 func person(id):
@@ -576,13 +583,13 @@ func valid3(x):
             if not d is Dictionary or not bounded(d.get("bonus"),1000,Contracts.MAX_BONUS) or not bounded(d.get("years"),1,5):return false
             if not bounded(d.get("start"),1,int(x.day)) or not bounded(d.get("end"),int(d.start)+Contracts.YEAR,10000000) or not bounded(d.get("buyout"),0,10000000):return false
             if int(d.end)!=int(d.start)+int(d.years)*Contracts.YEAR or a.kind!=3:return false
-        if not Talent.valid(a,self):return false
+        if not Archive.valid_prior(a,self) or not Talent.valid(a,self):return false
         for w in a.works:
             if not w is Dictionary or not typed(w,{"day":0,"msg":"","guest":"","score":0,"pay":0,"role":0}) or not bounded(w.role,0,3): return false
     if not x.founder is Dictionary or not typed(x.founder,{"id":"","name":"","company":"","mode":""}):return false
     if x.founder.company.length()>24 or x.founder.name.length()>24 or x.founder.mode not in ["","custom","preset"]:return false
     if x.founder.id!="" and (x.founder.id!="BOSS" or not x.people.has("BOSS") or x.people.BOSS.kind!=3):return false
-    return count>=1 and count<=MAX_PEOPLE+1 and not x.people.has("U"+str(x.serial)) and Production.valid(x.meta,self,x) and Schedule.valid(x.clock,self,x) and Awards.valid(x.awards,self,x) and Scout.valid(x.get("scouting"),self,x) and Showbiz.valid(x.get("showbiz"),self,x) and Finance.valid(x.get("finance"),self,x) and Archive.valid(x.get("archive"),self,x) and Projects.valid(x.get("projects"),self,x) and Business.valid(x.get("biz"),self,x)
+    return Press.valid(x.get("press"),self,x) and count>=1 and count<=MAX_PEOPLE+1 and not x.people.has("U"+str(x.serial)) and Production.valid(x.meta,self,x) and Schedule.valid(x.clock,self,x) and Awards.valid(x.awards,self,x) and Scout.valid(x.get("scouting"),self,x) and Showbiz.valid(x.get("showbiz"),self,x) and Finance.valid(x.get("finance"),self,x) and Archive.valid(x.get("archive"),self,x) and Projects.valid(x.get("projects"),self,x) and Business.valid(x.get("biz"),self,x)
 
 func restore_data(raw):
     if not raw is String or raw.length()>5000000: return false
@@ -628,6 +635,13 @@ func restore_data(raw):
                     x.people[id].agency=x.founder.company
                     count+=1
         x["v"]=8
+    if x.get("v",0)==8 and x.get("people") is Dictionary:
+        for original in catalog.artists:
+            if original.kind not in [1,2] or not x.people.has(original.id):continue
+            var a=x.people[original.id]
+            if a is Dictionary and not a.has("prior_works"):
+                a["prior_works"]=Archive.prior(original)
+    if x.get("v",0)==8 and not x.has("press"):x["press"]=[]
     if x.get("v",0)==8 and not x.has("delegations"):x["delegations"]={}
     if x.get("v",0)==8 and not x.has("biz"):x["biz"]=Business.fresh()
     if x.get("v",0)==8 and not x.has("projects"):x["projects"]=[] 

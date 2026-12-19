@@ -145,6 +145,7 @@ static func publish(g,id):
     if a.works.size()>64:a.works.pop_back()
     Archive.record(g,a.id,r)
     g.Awards.record(g,{"id":p.id,"members":[a.id],"partner":"","group":"","role":role,"tier":0},r)
+    g.Press.offer(g,0,p.title,[a.id])
     g.Production.mark(g,"jobs")
     g.logit("作品發表",g.label(a)+" · 《"+p.title+"》",pay)
     return {"ok":true,"msg":"《"+p.title+"》發表成功 · 評價 "+str(quality)}

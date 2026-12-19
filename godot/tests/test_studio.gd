@@ -50,6 +50,7 @@ func _initialize():
     var a=g.person("S01")
     var rival=g.person("T003")
     var p=g.price(rival)
+    var prior_credits=int(rival.credits[0])
     var play=g.perform("S01",0,0,"T003")
     check(play.ok and play.fee==26000 and play.pay==play.gross-play.fee,"cost")
     check(rival.bond>=25 and g.s.deals==1,"bond")
@@ -61,7 +62,7 @@ func _initialize():
     advance_all(g)
     check(g.perform(a.id,0,0,rival.id).ok and g.price(rival)<p,"second collaboration")
     check(g.sign(rival.id).ok and g.s.scouts==1 and rival.kind==3,"transfer")
-    check(rival.credits[0]==2 and rival.works.size()==2 and rival.used==g.s.day and not g.perform(rival.id,0).ok,"joint history and daily transfer limit")
+    check(rival.credits[0]==prior_credits+2 and rival.works.size()==2 and rival.used==g.s.day and not g.perform(rival.id,0).ok,"joint history and daily transfer limit")
     var c=g.new_draft()
     c.name="雲映澄"
     c.stage="YUN"
