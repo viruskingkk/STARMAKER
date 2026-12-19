@@ -199,6 +199,8 @@ var prod_title=0
 var prod_owner=0
 var prod_id=-1
 var prod_step=0
+var project_notice={}
+var project_notice_return=""
 var prod_helper=0
 var prod_owners=[]
 var prod_helpers=[]
@@ -471,6 +473,12 @@ func render():
         var next=model.preview_queue.pop_front()
         open_replay(next,true)
         return
+    if flow=="" and overlay in ["","profile","archive","delegate","job_detail","looks","scout","bank"]:
+        var notice=Projects.next_notice(model)
+        if not notice.is_empty():
+            project_notice_return=overlay
+            project_notice=notice
+            overlay="project_notice"
     if flow=="" and overlay=="" and not (page==7 and exp_tab==7):
         for i in S.press.size():
             var offer=S.press[i]
@@ -521,6 +529,7 @@ func render():
             9:award_center()
     footer()
     if overlay in ["save","reset","sign","guide","import","advance","construct","event","disband"]: modal()
+    if overlay=="project_notice":project_notice_dialog()
     if overlay=="press_prompt":press_prompt()
     if overlay=="job_detail":job_details()
     if overlay=="rename":rename_dialog()
@@ -1204,6 +1213,12 @@ func choose_own(p,x,y,w):
     var ids=people.map(func(a):return a.id)
     var items=people.map(func(a):return model.label(a)+"  ·  "+Schedule.activity(model,a.id).label)
     select_field(p,items,ids.find(sel),x,y,w,53,change_own.bind(ids))
+func cycle_activity_artist(direction):
+    var ids=model.own().map(func(a):return a.id)
+    if ids.is_empty():return
+    var ix=ids.find(sel)
+    change_own(posmod(ix+direction,ids.size()),ids)
+
 func change_own(i,ids):
     career_page=0
     sel=ids[i]
@@ -1218,7 +1233,10 @@ func activities():
     var p=box(ui,27,179,412,600,P,21,LINE)
     choose_own(p,18,18,374)
     doll(p,a,127,85,158,"idle",open_person.bind(a.id))
-    txt(p,model.label(a),15,293,382,45,26,TEXT,true,CENTER)
+    var multi=model.own().size()>1
+    txt(p,model.label(a),83,293,246,45,26,TEXT,true,CENTER)
+    btn(p,"‹",19,296,57,39,cycle_activity_artist.bind(-1) if multi else Callable(),Q,GOLD,22)
+    btn(p,"下一位 ›",331,296,69,39,cycle_activity_artist.bind(1) if multi else Callable(),Q,GOLD,15)
     txt(p,a.job+"   /   "+a.specialty,20,339,370,35,18,MUTED,false,CENTER)
     for i in 2:
         var n=[a.fatigue,a.mood][i]
@@ -1659,7 +1677,7 @@ func modal():
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
             txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.12     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"STARMAKER    /    0.8.13     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
@@ -3107,6 +3125,55 @@ func go_projects(role=0):
     overlay=""
     exp_tab=5
     render()
+
+func project_notice_dialog():
+    if project_notice.is_empty():return
+    var p=Projects.find(model,project_notice.project)
+    if p.is_empty():return
+    var ix=int(project_notice.step)
+    var defs=Projects.stages(int(p.type))
+    var dim=box(ui,0,0,1600,900,Color("070412cd"),0)
+    dim.mouse_filter=Control.MOUSE_FILTER_STOP
+    var panel=box(dim,415,150,770,598,P,26,LINE)
+    txt(panel,"自主製作進度",34,24,690,60,31,GOLD,true)
+    box(panel,34,101,700,1,LINE,0)
+    txt(panel,"《"+str(p.title)+"》",34,122,690,55,26,TEXT,true)
+    txt(panel,defs[ix][0]+" 已完成",34,187,690,50,23,MINT,true)
+    txt(panel,"階段品質  "+str(p.steps[ix].quality)+" 分",34,242,690,43,21,TEXT)
+    var next=Projects.next_ready(p)
+    var detail="所有階段已完成，可以前往發表作品。" if Projects.complete(p) else ("下一個可安排階段 · "+str(defs[next][0]) if next>=0 else "其他階段仍在進行中。")
+    txt(panel,detail,34,299,690,100,21,MUTED,false,LEFT,true)
+    btn(panel,"稍後安排",34,481,329,71,project_notice_later,Q,TEXT,22)
+    btn(panel,"前往企劃",394,481,338,71,project_notice_open,GOLD,INK,22)
+
+func project_notice_later():
+    if not project_notice.is_empty():Projects.acknowledge(model,project_notice.project,project_notice.step)
+    project_notice={}
+    overlay=project_notice_return
+    project_notice_return=""
+    render()
+    save_now()
+
+func project_notice_open():
+    if project_notice.is_empty():return
+    var id=int(project_notice.project)
+    var p=Projects.find(model,id)
+    Projects.acknowledge(model,id,int(project_notice.step))
+    project_notice={}
+    project_notice_return=""
+    if p.is_empty():overlay="";render();return
+    page=7
+    exp_tab=5
+    prod_id=id
+    prod_step=major_step(p)
+    prod_helper=0
+    overlay=""
+    render()
+    save_now()
+
+func major_step(p):
+    var next=Projects.next_ready(p)
+    return next if next>=0 else 0
 
 func prod_change_type(i):
     prod_type=i

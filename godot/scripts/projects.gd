@@ -99,11 +99,30 @@ static func tick(g):
             var skill=int(defs[i][1])
             t.quality=clampi(roundi(a.stats[skill]*0.72+a.mood*0.2-a.fatigue*0.12+g.roll(13)),10,100)
             t.state="done"
+            t["notice"]="pending"
             if a.kind==3:
                 g.gain_skill(a,skill,12)
                 a.fatigue=mini(100,a.fatigue+10)
                 a.used=g.s.day-1
             g.logit("製作完成","《"+p.title+"》 · "+defs[i][0],0)
+# Pending notices live with the stage so they survive saving and loading.
+static func next_notice(g):
+    for p in g.s.projects:
+        for i in p.steps.size():
+            var t=p.steps[i]
+            if t.state=="done" and t.get("notice","")=="pending":
+                return {"project":int(p.id),"step":i}
+    return {}
+static func acknowledge(g,id,i):
+    var p=find(g,id)
+    if p.is_empty() or i<0 or i>=p.steps.size():return g.fail("找不到製作階段")
+    if p.steps[i].get("notice","")!="pending":return g.fail("此提示已處理")
+    p.steps[i]["notice"]="seen"
+    return g.good("已確認製作進度")
+static func next_ready(p):
+    for i in p.steps.size():
+        if ready(p,i):return i
+    return -1
 static func complete(p):
     return p.steps.all(func(t):return t.state=="done")
 static func publish(g,id):
@@ -165,4 +184,5 @@ static func valid(rows,g,x):
             if not t is Dictionary or t.get("state") not in ["open","running","done"]:return false
             if t.state=="running" and (not x.people.has(t.get("who")) or not g.bounded(t.get("end"),int(x.clock.tick)+1,int(x.clock.tick)+100)):return false
             if not g.bounded(t.get("quality"),0,100):return false
+            if t.has("notice") and t.notice not in ["pending","seen"]:return false
     return true

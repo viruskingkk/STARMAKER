@@ -4,7 +4,7 @@
 <script>
 /* Serve large Godot resources in small files for GitHub Pages. */
 (() => {
- const manifest = {"index.wasm":[{"file":"index.wasm.00.bin","bytes":5242880},{"file":"index.wasm.01.bin","bytes":5242880},{"file":"index.wasm.02.bin","bytes":5242880},{"file":"index.wasm.03.bin","bytes":5242880},{"file":"index.wasm.04.bin","bytes":5242880},{"file":"index.wasm.05.bin","bytes":5242880},{"file":"index.wasm.06.bin","bytes":555135}],"index.pck":[{"file":"index.pck.00.bin","bytes":5242880},{"file":"index.pck.01.bin","bytes":5242880},{"file":"index.pck.02.bin","bytes":5242880},{"file":"index.pck.03.bin","bytes":5242880},{"file":"index.pck.04.bin","bytes":5242880},{"file":"index.pck.05.bin","bytes":5242880},{"file":"index.pck.06.bin","bytes":5242880},{"file":"index.pck.07.bin","bytes":5242880},{"file":"index.pck.08.bin","bytes":2123008}]};
+ const manifest = {"index.wasm":[{"file":"index.wasm.00.bin","bytes":5242880},{"file":"index.wasm.01.bin","bytes":5242880},{"file":"index.wasm.02.bin","bytes":5242880},{"file":"index.wasm.03.bin","bytes":5242880},{"file":"index.wasm.04.bin","bytes":5242880},{"file":"index.wasm.05.bin","bytes":5242880},{"file":"index.wasm.06.bin","bytes":555135}],"index.pck":[{"file":"index.pck.00.bin","bytes":5242880},{"file":"index.pck.01.bin","bytes":5242880},{"file":"index.pck.02.bin","bytes":5242880},{"file":"index.pck.03.bin","bytes":5242880},{"file":"index.pck.04.bin","bytes":5242880},{"file":"index.pck.05.bin","bytes":5242880},{"file":"index.pck.06.bin","bytes":5242880},{"file":"index.pck.07.bin","bytes":5242880},{"file":"index.pck.08.bin","bytes":2125968}]};
  const original = window.fetch.bind(window);
  window.fetch = async (url, opts) => {
    const raw = typeof url === 'string' ? url : (url instanceof URL ? url.href : url.url);
@@ -25,7 +25,7 @@
 </script>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>星途製作人 STARMAKER v0.8.12</title>
+		<title>星途製作人 STARMAKER v0.8.13</title>
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -153,7 +153,7 @@ window.starOpen = function(send) {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":44066048,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":44069008,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
