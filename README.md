@@ -1,10 +1,10 @@
 # 星途製作人 STARMAKER
 
-Godot 4.8 經紀公司經營遊戲，版本 0.8.8。
+Godot 4.8 經紀公司經營遊戲，版本 0.8.9。
 
 ## Windows 與 macOS
 
-[下載桌面版](https://github.com/viruskingkk/STARMAKER/releases/tag/v0.8.8-desktop)
+[下載桌面版](https://github.com/viruskingkk/STARMAKER/releases/tag/v0.8.9-desktop)
 
 Windows 提供 x64 版，macOS 提供 Intel 與 Apple Silicon 通用版。解壓縮後執行。macOS 版本未經 Apple 公證。
 
@@ -15,6 +15,10 @@ Windows 提供 x64 版，macOS 提供 Intel 與 Apple Silicon 通用版。解壓
 首次載入需下載約 65 MB。需要支援 WebGL 2 的瀏覽器。存檔保存在瀏覽器本機，可在遊戲內匯出及匯入 JSON。
 
 ## 本版更新
+
+- 修正休息期間被計入忙碌疲勞的問題。休息保留能力與經驗，並在完成時恢復疲勞與心情。
+- 在藝人檔案的作品與成績中點選「觀看作品」，可播放 16 秒動畫與原創器樂預覽，支援暫停、跳段、拖曳及靜音。
+- 修復八項能力的經驗與天賦欄位長度，讀取舊存檔時會補齊缺少的欄位。
 
 - 星探人才庫可直接查看或移除候選人。評估、轉會與培訓入口分區顯示。
 - 企劃中心的粉絲商務可安排個人或團體見面會、團體舞台、綜藝與專訪。

@@ -19,7 +19,7 @@ static func initialize(a):
     var rng=RandomNumberGenerator.new()
     rng.seed=abs(hash(str(a.id)+":talent:83"))
     a["grades"]=[]
-    a["carry"]=[0,0,0,0,0,0,0,0]
+    a["carry"]=[0, 0, 0, 0, 0, 0, 0, 0]
     for n in a.stats:
         var minimum=0
         while minimum<6 and n>CAPS[minimum]:minimum+=1

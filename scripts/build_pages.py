@@ -45,7 +45,7 @@ loader="""<script>
 })();
 </script>""".replace('MANIFEST',json.dumps(sizes,separators=(',',':')))
 html=(src/'index.html').read_text(encoding='utf-8').replace('<html lang="en">','<html lang="zh-Hant">')
-html=html.replace('<title>星途製作人 STARMAKER</title>','<title>星途製作人 STARMAKER v0.8.8</title>')
+html=html.replace('<title>星途製作人 STARMAKER</title>','<title>星途製作人 STARMAKER v0.8.9</title>')
 html=html.replace('<head>','<head>\n'+loader,1)
 (dst/'index.html').write_text(html,encoding='utf-8')
 (dst/'.nojekyll').touch()

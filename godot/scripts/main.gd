@@ -110,6 +110,15 @@ var msg_label
 var last_msg=0
 var music=AudioStreamPlayer.new()
 var sound=AudioStreamPlayer.new()
+var replay_audio=AudioStreamPlayer.new()
+var replay_row={}
+var replay_elapsed=0.0
+var replay_playing=false
+var replay_muted=false
+var replay_scene=-1
+var replay_slider
+var replay_dragging=false
+var replay_clock
 var icon_cache={}
 var bold
 var titlefont
@@ -192,6 +201,8 @@ func _ready():
     titlefont.spacing_glyph=2
     add_child(music)
     add_child(sound)
+    add_child(replay_audio)
+    replay_audio.volume_db=-10
     music.volume_db=-12
     sound.volume_db=-6
     qa_mode=has_method("test_views") and OS.get_cmdline_user_args().has("--studio-check")
@@ -205,6 +216,18 @@ func _ready():
     if qa_mode: call_deferred("test_views")
 
 func _process(delta):
+    if overlay=="replay" and replay_playing:
+        replay_elapsed=minf(16.0,replay_elapsed+delta)
+        if is_instance_valid(replay_slider):replay_slider.set_value_no_signal(replay_elapsed)
+        if is_instance_valid(replay_clock):replay_clock.text="%02d:%02d / 00:16"%[int(replay_elapsed)/60,int(replay_elapsed)%60]
+        var scene=mini(3,int(replay_elapsed/4))
+        if scene!=replay_scene:
+            replay_scene=scene
+            render()
+        if replay_elapsed>=16:
+            replay_playing=false
+            replay_audio.stop()
+            render()
     if not auto_watch:return
     if page!=8 or overlay!="" or not S.meta.pending.is_empty() or S.clock.active.is_empty():
         auto_watch=false
@@ -221,6 +244,12 @@ func toggle_auto():
     render()
 
 func set_music():
+    if overlay=="replay":
+        music.stop()
+        return
+    if replay_audio.playing or replay_audio.stream_paused:
+        replay_audio.stop()
+        replay_audio.stream_paused=false
     if not S.sound:
         music.stop()
         return
@@ -443,6 +472,7 @@ func render():
     elif overlay=="bank":talent_bank()
     elif overlay=="ceremony":ceremony_view()
     elif overlay=="archive":archive_view()
+    elif overlay=="replay":replay_view()
     else:
         match page:
             0:home()
@@ -501,6 +531,9 @@ func footer():
 
 func toggle_sound():
     S.sound=not S.sound
+    if overlay=="replay":
+        replay_muted=not S.sound
+        replay_audio.volume_db=-80 if replay_muted else -10
     save_now()
     render()
 func open_popup(code):
@@ -1543,7 +1576,7 @@ func modal():
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
             txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.8     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"STARMAKER    /    0.8.9     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
@@ -1674,12 +1707,15 @@ func graceful_quit():
     # Allow the audio mixer to release its in-flight buffers before teardown.
     sound.stop()
     music.stop()
+    replay_audio.stop()
     await get_tree().create_timer(.16).timeout
     get_tree().quit()
 
 func _exit_tree():
     sound.stop()
     music.stop()
+    replay_audio.stop()
+    replay_audio.stream=null
     sound.stream=null
     music.stream=null
 
@@ -2736,12 +2772,13 @@ func archive_view():
         var r=rows[archive_page*6+i]
         var row=box(p,20,17+i*86,1506,78,Q,13,LINE)
         chip(row,Model.ROLES[int(r.role)],15,20,142,VIOLET,P,18,37)
-        txt(row,r.title,174,5,590,39,22,TEXT,true)
+        txt(row,r.title,174,5,530,39,22,TEXT,true)
         txt(row,"第 %d 天"%r.day,175,43,230,29,17,MUTED)
         var value_text=number(int(r.value)) if float(r.value)==floor(float(r.value)) else "%.1f"%float(r.value)
         var metric=" · "+r.metric+" "+value_text+r.unit if r.metric!="" else ""
-        txt(row,"評分 %d"%r.score+metric,780,8,459,60,19,MINT,true)
-        txt(row,cash(r.pay),1244,8,239,60,21,GOLD,true,RIGHT)
+        txt(row,"評分 %d"%r.score+metric,710,8,380,60,18,MINT,true)
+        txt(row,cash(r.pay),1090,8,205,60,20,GOLD,true,RIGHT)
+        btn(row,"觀看作品 ▶",1311,15,177,48,open_replay.bind(r),P,GOLD,18)
     btn(p,"‹",23,548,80,44,archive_turn.bind(archive_page-1) if archive_page>0 else Callable(),Q,GOLD)
     txt(p,"%d / %d"%[archive_page+1,pages],111,548,150,44,19,TEXT,true,CENTER)
     btn(p,"›",268,548,80,44,archive_turn.bind(archive_page+1) if archive_page+1<pages else Callable(),Q,GOLD)
@@ -3114,3 +3151,128 @@ func business_center():
         txt(right,"收入與支出",24,15,700,50,26,GOLD,true)
         txt(right,"活動與周邊的每日收入、分潤及預算記錄於公司日誌的財務報表。",24,80,713,100,21,MUTED,false,LEFT,true)
         btn(right,"查看公司報表",24,202,715,56,goto.bind(5),Q,MINT,21)
+
+# Completed works have a short animated preview with an original instrumental cue.
+const REPLAY_CUES=[
+    [preload("res://audio/replay/cue_0_0.ogg"),preload("res://audio/replay/cue_0_1.ogg")],
+    [preload("res://audio/replay/cue_1_0.ogg"),preload("res://audio/replay/cue_1_1.ogg")],
+    [preload("res://audio/replay/cue_2_0.ogg"),preload("res://audio/replay/cue_2_1.ogg")],
+    [preload("res://audio/replay/cue_3_0.ogg"),preload("res://audio/replay/cue_3_1.ogg")]
+]
+const REPLAY_SCENES=[
+    ["前奏","主歌","副歌","尾奏"],
+    ["開場","衝突","轉折","片尾"],
+    ["開場","發展","高潮","片尾"],
+    ["節目開場","來賓訪談","現場互動","節目收尾"]
+]
+func open_replay(r):
+    replay_row=r.duplicate()
+    replay_elapsed=0.0
+    replay_scene=0
+    replay_playing=true
+    replay_muted=not S.sound
+    replay_audio.stop()
+    replay_audio.stream_paused=false
+    var role=clampi(int(r.role),0,3)
+    replay_audio.stream=REPLAY_CUES[role][posmod(hash(str(r.title)),2)]
+    replay_audio.volume_db=-80 if replay_muted else -10
+    replay_audio.play()
+    overlay="replay"
+    render()
+
+func close_replay():
+    replay_playing=false
+    replay_audio.stop()
+    replay_audio.stream_paused=false
+    replay_audio.stream=null
+    overlay="archive"
+    render()
+
+func replay_toggle():
+    if replay_playing:
+        replay_playing=false
+        replay_audio.stream_paused=true
+    else:
+        if replay_elapsed>=16:
+            replay_elapsed=0
+            replay_scene=0
+        replay_playing=true
+        if replay_audio.playing:
+            replay_audio.stream_paused=false
+            replay_audio.seek(replay_elapsed)
+        else:
+            replay_audio.stream_paused=false
+            replay_audio.play(replay_elapsed)
+    render()
+
+func replay_seek(value):
+    var old_scene=replay_scene
+    replay_elapsed=clampf(value,0,16)
+    replay_scene=mini(3,int(replay_elapsed/4))
+    if replay_elapsed>=16:
+        replay_playing=false
+        replay_audio.stop()
+    elif replay_playing:
+        if replay_audio.playing:replay_audio.seek(replay_elapsed)
+        else:
+            replay_audio.stream_paused=false
+            replay_audio.play(replay_elapsed)
+    elif replay_audio.playing:
+        replay_audio.seek(replay_elapsed)
+    if is_instance_valid(replay_slider):replay_slider.set_value_no_signal(replay_elapsed)
+    if (old_scene!=replay_scene or replay_elapsed>=16) and not replay_dragging:
+        render()
+    elif is_instance_valid(replay_clock):
+        replay_clock.text="00:%02d / 00:16"%int(replay_elapsed)
+
+func replay_sound_toggle():
+    replay_muted=not replay_muted
+    replay_audio.volume_db=-80 if replay_muted else -10
+    render()
+
+func replay_view():
+    if replay_row.is_empty():return
+    var role=clampi(int(replay_row.role),0,3)
+    var a=model.person(str(replay_row.person))
+    section("作品放映",Model.ROLES[role]+"  ·  第 %d 天完成"%int(replay_row.day))
+    btn(ui,"‹ 返回作品紀錄",1320,113,248,49,close_replay,Q,TEXT,19)
+    var stage=box(ui,28,179,1015,605,P,20,LINE)
+    stage.clip_contents=true
+    var bg=image_at(stage,VENUE_ART[role],8,8,999,589)
+    bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    bg.pivot_offset=Vector2(499,294)
+    bg.scale=Vector2.ONE*1.04
+    var motion=bg.create_tween()
+    motion.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    motion.tween_property(bg,"scale",Vector2.ONE*(1.12 if replay_scene%2==0 else 1.04),4.0)
+    var fx=FX.new()
+    fx.kind=role
+    put(stage,fx,8,8,999,589)
+    if not a.is_empty():
+        var d=doll(stage,a,350+((replay_scene%3)-1)*58,174,260,["pop","film","film","host"][role],Callable(),"",14.0)
+        d.accent=GOLD
+        d.flip=1 if replay_scene%2==0 else -1
+    var shade=box(stage,8,485,999,112,Color("20162fe8"),0)
+    txt(shade,str(replay_row.title),25,8,945,44,28,GOLD,true,CENTER)
+    txt(shade,REPLAY_SCENES[role][replay_scene]+"  ·  "+(model.label(a) if not a.is_empty() else ""),25,54,945,39,20,TEXT,false,CENTER)
+    chip(stage,"●  作品預覽",25,25,180,TEXT,Color("8a2850ed"),19,40)
+    var panel=box(ui,1063,179,510,605,P,20,LINE)
+    txt(panel,str(replay_row.title),25,20,460,58,27,GOLD,true)
+    txt(panel,"原創動畫預覽  ·  16 秒配樂",25,78,460,40,20,MUTED)
+    replay_clock=txt(panel,"00:%02d / 00:16"%int(replay_elapsed),25,126,460,38,20,MINT,true,RIGHT)
+    var slider=HSlider.new()
+    slider.min_value=0
+    slider.max_value=16
+    slider.step=0.1
+    slider.value=replay_elapsed
+    replay_slider=put(panel,slider,30,170,450,40)
+    slider.value_changed.connect(replay_seek)
+    slider.drag_started.connect(func():replay_dragging=true)
+    slider.drag_ended.connect(func(_changed):replay_dragging=false;render())
+    btn(panel,"暫停" if replay_playing else "播放",25,222,218,52,replay_toggle,GOLD,INK,21)
+    btn(panel,"配樂關閉" if replay_muted else "配樂開啟",255,222,230,52,replay_sound_toggle,Q,MINT,20)
+    txt(panel,"跳至片段",25,291,460,38,20,TEXT,true)
+    for i in 4:
+        btn(panel,REPLAY_SCENES[role][i],25+(i%2)*230,338+int(i/2)*54,220,46,replay_seek.bind(float(i*4)),GOLD if replay_scene==i else Q,INK if replay_scene==i else TEXT,18)
+    txt(panel,"評分 %d  /  酬勞 %s"%[int(replay_row.score),cash(int(replay_row.pay))],25,462,460,42,20,GOLD,true)
+    txt(panel,"片段以角色模型與原創器樂呈現。",25,516,460,48,18,MUTED)

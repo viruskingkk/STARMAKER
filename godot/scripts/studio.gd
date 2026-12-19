@@ -37,7 +37,7 @@ func _init():
 func enrich(p):
     p["sub"] = -1
     p["xp"] = [0,0,0,0]
-    p["skill_xp"] = [0,0,0,0,0,0,0,0]
+    p["skill_xp"] = [0, 0, 0, 0, 0, 0, 0, 0]
     p["credits"] = [0,0,0,0]
     p["fame"] = [0,0,0,0]
     p["works"] = []
@@ -265,12 +265,13 @@ func rest(id):
 func finish_rest(id):
     var a=person(id)
     a.used=s.day-1
+    var old_fatigue=int(a.fatigue)
     a.fatigue=maxi(a.fatigue-45,0)
     a.mood=mini(100,a.mood+18)
     a.place=0
     a.last="自由休息"
-    logit("休息",label(a)+" 休假充電",0)
-    return good("已休息，心情與體力恢復")
+    logit("休息",label(a)+" 休息完成 · 疲勞 "+str(old_fatigue)+" → "+str(a.fatigue)+" · 能力與經驗保留",0)
+    return good("休息完成，能力與經驗保留")
 
 func train(id,i):
     var a=person(id)
@@ -413,6 +414,8 @@ func advance_day(count=1):
         s.day+=1
         progressed+=1
         for a in own():
+            var t=Schedule.training(self,a.id)
+            if t.get("rest",false):continue
             if Schedule.occupied(self,a.id):
                 a.fatigue=mini(100,a.fatigue+4)
                 continue
@@ -646,6 +649,10 @@ func restore_data(raw):
             if str(src.id).begins_with("N") and not x.people.has(src.id):
                 x.people[src.id]=enrich(src.duplicate(true))
         for a in x.people.values():
+            # Early v0.8 saves could contain seven entries for eight abilities.
+            if a is Dictionary:
+                for field in ["skill_xp","carry"]:
+                    if a.get(field) is Array and a[field].size()==7:a[field].append(0)
             if a is Dictionary and not a.has("grades") and a.get("stats") is Array and a.stats.size()==8:
                 Talent.initialize(a)
     if x.get("v",0)!=8 or not valid3(x): return false
