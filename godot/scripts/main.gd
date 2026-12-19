@@ -9,6 +9,8 @@ const Schedule=preload("res://scripts/schedule.gd")
 const Awards=preload("res://scripts/awards.gd")
 const Showbiz=preload("res://scripts/showbiz.gd")
 const Catalog=preload("res://scripts/project_catalog.gd")
+const Finance=preload("res://scripts/finance.gd")
+const Archive=preload("res://scripts/career_archive.gd")
 const CeremonyFX=preload("res://scripts/ceremony_fx.gd")
 const STAGES=[preload("res://art/ceremony_0.png"),preload("res://art/ceremony_1.png"),preload("res://art/ceremony_2.png"),preload("res://art/ceremony_3.png"),preload("res://art/ceremony_4.png"),preload("res://art/ceremony_5.png"),preload("res://art/ceremony_6.png"),preload("res://art/ceremony_7.png"),preload("res://art/ceremony_8.png"),preload("res://art/ceremony_9.png"),preload("res://art/ceremony_10.png"),preload("res://art/ceremony_11.png")]
 const VENUE_ART=[preload("res://art/venue0.png"),preload("res://art/venue1.png"),preload("res://art/venue2.png"),preload("res://art/venue3.png")]
@@ -116,6 +118,12 @@ var map_page=0
 var target_index=0
 var busy=false
 var log_page=0
+var journal_mode=0
+var fin_mode=0
+var fin_offset=0
+var fin_filter=0
+var fin_page=0
+var archive_page=0
 var exp_tab=0
 var exp_page=0
 var exp_group=-1
@@ -369,7 +377,11 @@ func goto(i):
     if i==3:
         career_id=model.person(sel).role
         career_page=0
-    if i==5:log_page=0
+    if i==5:
+        log_page=0
+        journal_mode=0
+        fin_offset=0
+        fin_page=0
     if i==7:exp_page=0
     if i==8 and Schedule.by_id(model,-1).is_empty():
         if not S.clock.active.is_empty():watch_id=S.clock.active[0].id
@@ -404,6 +416,7 @@ func render():
     elif overlay=="scout":scout_center()
     elif overlay=="bank":talent_bank()
     elif overlay=="ceremony":ceremony_view()
+    elif overlay=="archive":archive_view()
     else:
         match page:
             0:home()
@@ -957,7 +970,7 @@ func profile():
     var col=[GOLD,MINT,ROSE,VIOLET][a.kind]
     if Schedule.busy(model,a.id):btn(ui,"觀看工作現場",1330,114,239,48,watch_person.bind(a.id),Q,MINT,19)
     btn(ui,"‹   返回"+PAGES[page],27,113,207,49,back,Q,TEXT,19)
-    btn(ui,"修改藝人資料",1100,114,218,48,open_rename,Q,VIOLET,18)
+    btn(ui,"姓名／藝名與資料",1100,114,218,48,open_rename,Q,VIOLET,18)
     txt(ui,"藝人檔案     /     "+a.id,258,115,700,44,22,MUTED)
     var card=box(ui,28,179,449,600,P,20,LINE)
     if a.face>=99 and a.face<=101:
@@ -975,7 +988,7 @@ func profile():
     txt(bio,"%s    ·    %s    ·    %d 歲    ·    %s"%[a.region,a.job,a.age,Model.TRAITS[a.trait]],26,78,512,39,20,col)
     var sub_text="   /   副職 "+Model.ROLES[int(a.sub)] if a.get("sub",-1)>=0 else ""
     var agency_text=a.agency if a.get("former","") in ["","自由身"] else "轉自 "+str(a.former)
-    txt(bio,agency_text+"  ·  "+a.specialty+sub_text,25,121,508,35,19,MUTED)
+    txt(bio,("本名 "+a.name+"  ·  " if a.stage!="" else "")+agency_text+"  ·  "+a.specialty+sub_text,25,121,508,35,19,MUTED)
     txt(bio,"Lv.%d %s  ·  口碑 %d  ·  敬業度 %d (%s)"%[Talent.level(a)+1,Talent.TITLES[Talent.level(a)],a.reputation,a.professional,Talent.GRADES[a.professional_grade]],25,164,506,75,18,MINT,false,LEFT,true)
     box(bio,24,251,506,1,LINE,0)
     txt(bio,("試鏡作品" if a.kind==0 else "代表作品")+"     《"+a.title+"》",24,262,510,45,20,GOLD,true)
@@ -1015,7 +1028,8 @@ func profile():
                 txt(right,"合作會擴大曝光，也能替我方累積作品與粉絲。酬勞結算會扣除合作費。",27,448,441,110,20,MUTED,false,LEFT,true)
         3:
             if not Schedule.busy(model,a.id):btn(ui,"修改造型",1379,114,190,48,edit_person.bind(a),Q,VIOLET,19)
-            txt(right,"職涯紀錄",25,11,442,57,26,TEXT,true)
+            txt(right,"職涯紀錄",25,11,240,57,26,TEXT,true)
+            btn(right,"全部作品",297,17,177,45,open_archive,Q,MINT,18)
             for i in 4:
                 txt(right,Model.ROLES[i],26,68+42*i,145,39,18,TEXT,true)
                 txt(right,"Lv.%d   ·   %d 作   ·   %s 人氣"%[model.rank_of(a,i),a.credits[i],number(a.fame[i])],175,68+i*42,301,39,17,MUTED,false,RIGHT)
@@ -1306,8 +1320,8 @@ func construct(i):
     room_focus=i
     open_popup("construct")
 
-func journal():
-    section("公司日誌","每週一扣款   /   下次結算在第 %d 天    ·    最近 150 筆紀錄"%(S.day+7-(S.day-1)%7))
+func journal_log():
+    # The journal header and tabs are drawn by journal().
     var p=box(ui,27,177,482,601,P,20,LINE)
     txt(p,"公司現金",22,19,425,42,23,TEXT,true)
     txt(p,cash(S.funds),22,64,435,69,43,GOLD if S.funds>=0 else ROSE,true)
@@ -1480,7 +1494,7 @@ func modal():
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
             txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.5     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"STARMAKER    /    0.8.6     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
@@ -1892,12 +1906,16 @@ func exp_shop():
     var people=model.own()
     if not people.any(func(a):return a.id==exp_target_id):exp_target_id=people[0].id
     var idx=people.find_custom(func(a):return a.id==exp_target_id)
-    for i in 3:
-        btn(ui,["道具","宣傳服務","背包"][i],28+i*190,234,176,46,exp_shop_cat.bind(i),GOLD if exp_shop_cat_id==i else Q,INK if exp_shop_cat_id==i else TEXT,20)
+    for i in 4:
+        btn(ui,["道具","宣傳服務","背包","人氣商品"][i],28+i*145,234,137,46,exp_shop_cat.bind(i),GOLD if exp_shop_cat_id==i else Q,INK if exp_shop_cat_id==i else TEXT,18)
     txt(ui,"使用對象",620,234,127,46,19,MUTED)
     select_field(ui,people.map(func(a):return model.label(a)),idx,749,232,409,50,exp_target)
-    txt(ui,"宣傳預付費用，隔日起每日結算",1170,232,397,49,17,MINT,false,RIGHT)
-    var list=Prod.SHOP.filter(func(d):return (d[4]==-2) if exp_shop_cat_id==1 else (d[4]!=-2 and (exp_shop_cat_id==0 or int(S.meta.inventory.get(d[0],0))>0)))
+    txt(ui,["購買後存入背包","宣傳預付費用，隔日起每日結算","選擇藝人後使用道具","人氣道具即時生效，每人每日限用一件"][exp_shop_cat_id],1170,232,397,49,17,MINT,false,RIGHT)
+    var list=Prod.SHOP.filter(func(d):
+        if exp_shop_cat_id==1:return d[4]==-2
+        if exp_shop_cat_id==3:return d[4]==-4
+        if exp_shop_cat_id==2:return d[4]!=-2 and int(S.meta.inventory.get(d[0],0))>0
+        return d[4]!=-2 and d[4]!=-4)
     var pages=maxi(1,ceili(list.size()/8.0))
     exp_shop_page=clampi(exp_shop_page,0,pages-1)
     if list.is_empty():txt(ui,"背包目前沒有道具，先到道具頁購買。",40,360,1000,60,24,MUTED)
@@ -1912,7 +1930,10 @@ func exp_shop():
             var a=people[idx]
             txt(p,str(a.stats[d[4]])+"  ·  經驗 "+str(a.skill_xp[d[4]])+" / 100%",15,87,345,25,16,MINT,true)
         txt(p,("持有 ×"+str(S.meta.inventory.get(d[0],0))) if exp_shop_cat_id==2 else cash(d[3]),16,114 if d[4]>=0 else 108,337,29,19,MINT,true)
-        if exp_shop_cat_id==2:
+        if exp_shop_cat_id==3:
+            btn(p,"購買",15,149,163,47,exp_buy.bind(d[0]),Q,TEXT,19)
+            btn(p,"使用 ×"+str(S.meta.inventory.get(d[0],0)),188,149,172,47,exp_use.bind(d[0]) if int(S.meta.inventory.get(d[0],0))>0 else Callable(),GOLD,INK,19)
+        elif exp_shop_cat_id==2:
             btn(p,"對所選藝人使用",15,149,345,47,exp_use.bind(d[0]) ,Q,TEXT,19)
         elif exp_shop_cat_id==1:
             btn(p,"啟動宣傳",15,149,345,47,exp_launch.bind(d[0]),GOLD,INK,20)
@@ -2142,14 +2163,14 @@ func award_center():
         var i=award_page*6+k
         if i>=Awards.SERIES.size():break
         var series=Awards.SERIES[i]
-        btn(list,series[0]+"  ·  "+series[1],18,70+k*70,426,60,award_pick.bind(i),GOLD if i==award_index else Q,INK if i==award_index else TEXT,21)
+        btn(list,series[0]+"  ·  "+Awards.market_label(series),18,70+k*70,426,60,award_pick.bind(i),GOLD if i==award_index else Q,INK if i==award_index else TEXT,21)
     btn(list,"‹",18,515,93,51,award_turn.bind(-1),Q,GOLD,23)
     txt(list,"%d / %d"%[award_page+1,ceili(Awards.SERIES.size()/6.0)],120,515,210,51,20,TEXT,true,CENTER)
     btn(list,"›",345,515,93,51,award_turn.bind(1),Q,GOLD,23)
     var series=Awards.SERIES[award_index]
     var p=box(ui,507,179,1066,605,P,20,LINE)
     txt(p,series[0],23,13,580,55,32,GOLD,true)
-    chip(p,series[1]+"  ·  每 60 天一屆",655,23,250,MINT,Q,17,38)
+    chip(p,Awards.market_label(series)+"  ·  每 60 天一屆",655,23,250,MINT,Q,17,38)
     image_at(p,STAGES[award_index],925,12,110,110)
     btn(p,"",925,12,110,110,open_ceremony.bind(award_index),Color.TRANSPARENT)
     var due=Awards.deadline(award_index,S.day)
@@ -2579,7 +2600,7 @@ func ceremony_view():
     var ribbon=box(stage,15,512,545,48,Color("20182de9"),12)
     txt(ribbon,"STARMAKER  ·  典禮舞台",12,0,521,48,19,GOLD,true,CENTER)
     txt(p,series[0],624,28,859,63,38,GOLD,true)
-    txt(p,series[1]+"  ·  每 60 天一屆",626,99,840,48,23,MINT,true)
+    txt(p,Awards.market_label(series)+"  ·  每 60 天一屆",626,99,840,48,23,MINT,true)
     var due=Awards.deadline(ceremony_index,S.day)
     txt(p,"下次頒獎  第 %d 天"%(due+5),626,166,850,50,23,TEXT,true)
     var cats=series[3].map(func(c):return str(c[0]))
@@ -2597,3 +2618,115 @@ func go_invitations():
     award_tab=1
     award_list_page=0
     render()
+
+func open_archive():
+    archive_page=0
+    overlay="archive"
+    render()
+
+func archive_turn(n):
+    archive_page=n
+    render()
+
+func close_archive():
+    overlay="profile"
+    render()
+
+func archive_view():
+    var a=model.person(focus_id)
+    if a.is_empty():return
+    var rows=Archive.for_person(model,focus_id)
+    var pages=maxi(1,ceili(rows.size()/6.0))
+    archive_page=clampi(archive_page,0,pages-1)
+    section("作品與成績",model.label(a)+"  ·  已記錄 %d 件作品"%rows.size())
+    btn(ui,"‹ 返回藝人檔案",1338,113,230,49,close_archive,Q,TEXT,19)
+    var p=box(ui,27,179,1546,605,P,20,LINE)
+    if rows.is_empty():
+        txt(p,"目前沒有作品紀錄",28,28,900,54,26,GOLD,true)
+        txt(p,"完成工作後，作品名稱、評分、成果與酬勞會保存在這裡。",28,85,1300,48,20,MUTED)
+    for i in mini(6,rows.size()-archive_page*6):
+        var r=rows[archive_page*6+i]
+        var row=box(p,20,17+i*86,1506,78,Q,13,LINE)
+        chip(row,Model.ROLES[int(r.role)],15,20,142,VIOLET,P,18,37)
+        txt(row,r.title,174,5,590,39,22,TEXT,true)
+        txt(row,"第 %d 天"%r.day,175,43,230,29,17,MUTED)
+        var value_text=number(int(r.value)) if float(r.value)==floor(float(r.value)) else "%.1f"%float(r.value)
+        var metric=" · "+r.metric+" "+value_text+r.unit if r.metric!="" else ""
+        txt(row,"評分 %d"%r.score+metric,780,8,459,60,19,MINT,true)
+        txt(row,cash(r.pay),1244,8,239,60,21,GOLD,true,RIGHT)
+    btn(p,"‹",23,548,80,44,archive_turn.bind(archive_page-1) if archive_page>0 else Callable(),Q,GOLD)
+    txt(p,"%d / %d"%[archive_page+1,pages],111,548,150,44,19,TEXT,true,CENTER)
+    btn(p,"›",268,548,80,44,archive_turn.bind(archive_page+1) if archive_page+1<pages else Callable(),Q,GOLD)
+    txt(p,"最多保留最近 %d 筆公司作品紀錄"%Archive.LIMIT,800,548,716,44,18,MUTED,false,RIGHT)
+
+func journal_tab(i):
+    journal_mode=i
+    log_page=0
+    render()
+
+func finance_mode(i):
+    fin_mode=i
+    fin_offset=0
+    fin_page=0
+    render()
+
+func finance_turn(d):
+    var length=Finance.LENGTHS[fin_mode]
+    var max_back=int((int(S.day)-1)/length)
+    fin_offset=clampi(fin_offset+d,-max_back,0)
+    fin_page=0
+    render()
+
+func finance_filter(i):
+    fin_filter=i
+    fin_page=0
+    render()
+
+func finance_page(i):
+    fin_page=i
+    render()
+
+func journal():
+    section("公司財務","")
+    btn(ui,"收支報表",1160,110,195,49,journal_tab.bind(0),GOLD if journal_mode==0 else Q,INK if journal_mode==0 else TEXT,20)
+    btn(ui,"公司日誌",1368,110,200,49,journal_tab.bind(1),GOLD if journal_mode==1 else Q,INK if journal_mode==1 else TEXT,20)
+    if journal_mode==1:
+        journal_log()
+        return
+    var report=Finance.summary(S.finance,S.day,fin_mode,fin_offset)
+    var p=box(ui,27,179,482,605,P,20,LINE)
+    txt(p,"收支總覽",22,15,435,50,27,TEXT,true)
+    for i in 3:
+        btn(p,["按週","按月","按年"][i],22+i*146,78,136,48,finance_mode.bind(i),GOLD if fin_mode==i else Q,INK if fin_mode==i else TEXT,20)
+    btn(p,"‹",22,141,61,44,finance_turn.bind(-1) if fin_offset>-int((int(S.day)-1)/Finance.LENGTHS[fin_mode]) else Callable(),Q,GOLD)
+    txt(p,"第 %d %s"%[report.index,Finance.NAMES[fin_mode]],91,139,290,48,21,TEXT,true,CENTER)
+    btn(p,"›",395,141,61,44,finance_turn.bind(1) if fin_offset<0 else Callable(),Q,GOLD)
+    txt(p,"第 %d 至 %d 天"%[report.first,report.last],22,193,435,41,19,MUTED,false,CENTER)
+    for i in 3:
+        var label=["收入","支出","淨額"][i]
+        var amount=[report.income,report.expense,report.net][i]
+        var y=251+i*89
+        box(p,22,y,437,1,LINE,0)
+        txt(p,label,25,y+10,125,60,22,MUTED,true)
+        txt(p,cash(amount),145,y+10,305,60,29,MINT if i==0 or (i==2 and amount>=0) else ROSE,true,RIGHT)
+    txt(p,"目前資金  "+cash(S.funds),23,527,431,49,20,GOLD,true)
+    if S.finance.partial:
+        txt(p,"舊存檔僅能回補保留的日誌。",23,573,431,28,15,MUTED)
+    var right=box(ui,528,179,1044,605,P,20,LINE)
+    txt(right,"收支項目",22,14,400,48,26,TEXT,true)
+    for i in 3:
+        btn(right,["全部","收入","支出"][i],558+i*151,17,140,44,finance_filter.bind(i),GOLD if fin_filter==i else Q,INK if fin_filter==i else TEXT,18)
+    var rows=report.rows.filter(func(r):return fin_filter==0 or (r.income if fin_filter==1 else not r.income))
+    var pages=maxi(1,ceili(rows.size()/8.0))
+    fin_page=clampi(fin_page,0,pages-1)
+    if rows.is_empty():txt(right,"此期間尚無符合條件的收支。",24,92,970,60,21,MUTED)
+    for i in mini(8,rows.size()-fin_page*8):
+        var r=rows[fin_page*8+i]
+        var y=73+i*57
+        box(right,22,y,998,1,LINE,0)
+        chip(right,"收入" if r.income else "支出",24,y+12,83,MINT if r.income else ROSE,Q,16,32)
+        txt(right,r.kind,122,y+4,620,48,20,TEXT)
+        txt(right,cash(r.amount),746,y+4,265,48,21,MINT if r.income else ROSE,true,RIGHT)
+    btn(right,"‹",23,548,80,44,finance_page.bind(fin_page-1) if fin_page>0 else Callable(),Q,GOLD)
+    txt(right,"%d / %d"%[fin_page+1,pages],111,548,150,44,19,TEXT,true,CENTER)
+    btn(right,"›",268,548,80,44,finance_page.bind(fin_page+1) if fin_page+1<pages else Callable(),Q,GOLD)

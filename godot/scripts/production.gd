@@ -1,4 +1,5 @@
 extends RefCounted
+const Archive=preload("res://scripts/career_archive.gd")
 # Persistent production systems. All mutations use the studio's seeded RNG and ledger.
 
 const TASKS=[
@@ -31,6 +32,10 @@ const SHOP=[
  ["fitness","體能教練課","能力道具",18000,7,5,0,0,"體能 經驗 +60%，滿 100% 提升 1 點。"],
  ["spa","恢復療程","恢復道具",14000,-1,35,0,0,"疲勞 −35，心情 +10。"],
  ["letter","應援信整理包","恢復道具",8000,-3,18,0,0,"心情 +18。"],
+ ["buzz_small","社群曝光券","人氣商品",24000,-4,250,0,0,"使用後粉絲 +250，主職人氣 +100。"],
+ ["buzz_press","媒體焦點券","人氣商品",55000,-4,600,0,0,"使用後粉絲 +600，主職人氣 +240。"],
+ ["buzz_star","星光熱搜企劃","人氣商品",110000,-4,1200,0,0,"使用後粉絲 +1,200，主職人氣 +480。"],
+ ["buzz_global","國際媒體曝光券","人氣商品",220000,-4,2400,0,0,"使用後粉絲 +2,400，主職人氣 +960。"],
  ["social","網紅短影音合作","宣傳活動",38000,-2,2,3,480,"與創作者合作，連續 3 天增加粉絲。"],
  ["brand","潮流品牌聯名","宣傳活動",68000,-2,4,4,850,"推出聯名企劃，持續 4 天並增加公司聲望。"],
  ["ad","商業廣告投放","宣傳活動",55000,-2,1,3,700,"廣告曝光持續 3 天。"],
@@ -203,6 +208,9 @@ static func use_item(g,id,who):
     if d[4]>=0:
         if a.stats[d[4]]>=g.Talent.cap(a,int(d[4])):return g.fail("能力已達上限")
         growth=g.gain_skill(a,int(d[4]),int(d[5])*12)
+    elif d[4]==-4:
+        a.fans+=int(d[5])
+        a.fame[int(a.role)]+=int(d[5])*2/5
     elif d[4]==-1:
         a.fatigue=maxi(0,a.fatigue-d[5])
         a.mood=mini(100,a.mood+10)
@@ -212,6 +220,7 @@ static func use_item(g,id,who):
     g.logit("使用道具",g.label(a)+" 使用 "+d[1],0)
     var detail=""
     if d[4]>=0:detail=" · "+g.SKILLS[d[4]]+" 經驗 +"+str(growth.xp)+"%"+("，能力 +"+str(growth.levels) if growth.levels>0 else "")
+    if d[4]==-4:detail=" · 粉絲 +"+str(d[5])+"，主職人氣 +"+str(int(d[5])*2/5)
     return g.good("已對 "+g.label(a)+" 使用 "+d[1]+detail)
 
 static func launch(g,id,who):
@@ -317,6 +326,7 @@ static func group_action(g,index,practice,contract={}):
         a.credits[0]+=1
         a.earned+=int(gross/group.members.size())
         a.works.push_front({"ok":true,"id":id,"name":g.label(a),"msg":"團體演出《"+group.name+"》","day":g.s.day,"role":0,"partner":"","guest":group.name,"gross":gross,"fee":0,"pay":int(gross/group.members.size()),"fans":share,"score":review})
+        Archive.record(g,id,a.works[0])
         if a.works.size()>64:a.works.pop_back()
     g.s.rep+=maxi(2,review/15)
     g.logit("團體演出結算",group.name+" 評價 "+str(review),settlement)

@@ -16,6 +16,10 @@ const SERIES=[
  ["英國影藝學院獎","歐洲",52,[["電影表演獎",1],["電視表演獎",2]]],
  ["全英音樂獎","歐洲",56,[["年度歌手",0],["年度團體",-1]]]
 ]
+static func market_label(series):
+    if series[1]=="*":
+        return "美國 · 國際評選" if series[0] in ["葛萊美獎","奧斯卡金像獎"] else "國際"
+    return series[1]
 static func fresh():
     return {"works":[],"rounds":[],"honors":[]}
 static func matches(cat,w):

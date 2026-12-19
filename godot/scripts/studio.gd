@@ -20,6 +20,8 @@ const Schedule=preload("res://scripts/schedule.gd")
 const Awards=preload("res://scripts/awards.gd")
 const Showbiz=preload("res://scripts/showbiz.gd")
 const Catalog=preload("res://scripts/project_catalog.gd")
+const Finance=preload("res://scripts/finance.gd")
+const Archive=preload("res://scripts/career_archive.gd")
 var settling=false
 const FILE = "user://Studio_v08.json"
 const PREVIOUS = "user://Studio_v07.json"
@@ -50,7 +52,7 @@ func enrich(p):
     return p
 
 func reset():
-    s = {"v":8,"showbiz":Showbiz.fresh(),"scouting":Scout.fresh(),"founder":{"id":"","name":"","company":"星途經紀公司","mode":""},"awards":Awards.fresh(),"clock":Schedule.fresh(),"meta":Production.fresh(),"day":1,"funds":1500000,"rep":0,"rooms":[1,1,1,0,0,0],"people":{},"log":[],"balance":[],"serial":1,"done":[],"deals":0,"scouts":0,"sound":true,"seed":3536}
+    s = {"v":8,"finance":Finance.fresh(),"archive":[],"showbiz":Showbiz.fresh(),"scouting":Scout.fresh(),"founder":{"id":"","name":"","company":"星途經紀公司","mode":""},"awards":Awards.fresh(),"clock":Schedule.fresh(),"meta":Production.fresh(),"day":1,"funds":1500000,"rep":0,"rooms":[1,1,1,0,0,0],"people":{},"log":[],"balance":[],"serial":1,"done":[],"deals":0,"scouts":0,"sound":true,"seed":3536}
     for src in catalog.artists:
         var a = src.duplicate(true)
         for k in a.keys():
@@ -85,6 +87,7 @@ func roll(bound):
 
 func logit(kind,detail,delta):
     s.funds+=delta
+    Finance.record(s.finance,s.day,kind,delta)
     s.log.push_front({"day":s.day,"type":kind,"text":detail,"money":delta,"balance":s.funds})
     if s.log.size()>150: s.log.pop_back()
 
@@ -380,6 +383,7 @@ func perform(id,r,t=0,partner="",contract={}):
         # Guests keep their shared credits if they subsequently transfer.
         var counterpart=result.duplicate()
         counterpart.merge({"id":g.id,"name":g.name,"partner":a.id,"guest":label(a),"pay":cost,"gross":cost,"fee":0,"fans":0},true)
+        Archive.record(self,g.id,counterpart)
         g.works.push_front(counterpart)
         if g.works.size()>64: g.works.pop_back()
         g.credits[r]+=1
@@ -388,6 +392,7 @@ func perform(id,r,t=0,partner="",contract={}):
         g.used=s.day-1 if settling else s.day
         g.last=event
         g.place=room
+    Archive.record(self,id,result)
     a.works.push_front(result.duplicate())
     if a.works.size()>64: a.works.pop_back()
     Production.mark(self,"jobs")
@@ -556,7 +561,7 @@ func valid3(x):
     if not x.founder is Dictionary or not typed(x.founder,{"id":"","name":"","company":"","mode":""}):return false
     if x.founder.company.length()>24 or x.founder.name.length()>24 or x.founder.mode not in ["","custom","preset"]:return false
     if x.founder.id!="" and (x.founder.id!="BOSS" or not x.people.has("BOSS") or x.people.BOSS.kind!=3):return false
-    return count>=1 and count<=MAX_PEOPLE+1 and not x.people.has("U"+str(x.serial)) and Production.valid(x.meta,self,x) and Schedule.valid(x.clock,self,x) and Awards.valid(x.awards,self,x) and Scout.valid(x.get("scouting"),self,x) and Showbiz.valid(x.get("showbiz"),self,x)
+    return count>=1 and count<=MAX_PEOPLE+1 and not x.people.has("U"+str(x.serial)) and Production.valid(x.meta,self,x) and Schedule.valid(x.clock,self,x) and Awards.valid(x.awards,self,x) and Scout.valid(x.get("scouting"),self,x) and Showbiz.valid(x.get("showbiz"),self,x) and Finance.valid(x.get("finance"),self,x) and Archive.valid(x.get("archive"),self,x)
 
 func restore_data(raw):
     if not raw is String or raw.length()>5000000: return false
@@ -602,6 +607,8 @@ func restore_data(raw):
                     x.people[id].agency=x.founder.company
                     count+=1
         x["v"]=8
+    if x.get("v",0)==8 and not x.has("finance"):x["finance"]=Finance.recover(x.get("log",[]),int(x.get("day",1)))
+    if x.get("v",0)==8 and not x.has("archive"):x["archive"]=Archive.recover(x.get("people",{}))
     if x.get("v",0)==8 and not x.has("showbiz"):x["showbiz"]=Showbiz.fresh()
     if x.get("v",0)==8 and x.get("clock") is Dictionary and not x.clock.has("training"):
         x.clock["training"]=[]
@@ -651,6 +658,8 @@ func migrate(x):
         s=old
         return false
     s.log.clear()
+    s.finance=Finance.recover([],s.day)
+    s.archive=Archive.recover(s.people)
     logit("匯入","v0.2 網頁版存檔已轉換",0)
     return true
 

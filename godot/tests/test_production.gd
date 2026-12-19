@@ -19,7 +19,7 @@ func day(g,n=1):
 
 func _initialize():
     var g=F.researched(Studio.new())
-    check(P.TASKS.size()==16 and P.EVENTS.size()==51 and P.SHOP.size()==16,"content counts")
+    check(P.TASKS.size()==16 and P.EVENTS.size()==51 and P.SHOP.size()==20,"content counts")
     check(P.task_state(g,P.TASKS[0])=="progress" and P.task_state(g,P.TASKS[6])=="locked","initial tasks")
     check(not P.claim(g,"t01").ok,"early reward blocked")
     var trainee=g.person("T001")
