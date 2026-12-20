@@ -41,6 +41,12 @@ static func record(g,j,r):
         list.append({"key":str(j.id)+":"+str(id),"artist":g.label(a),"region":a.region,"role":int(j.role),"group":false,"recording":int(j.role)==0 and int(j.tier)<2 and not ("作詞" in str(r.get("msg","")) or "作曲" in str(r.get("msg",""))),"debut":int(a.credits[j.role])==1,"score":int(r.score),"day":g.s.day,"title":str(r.get("msg",j.group)),"members":[id]})
     while list.size()>300:list.pop_front()
 
+static func record_group(g,id,name,members,r):
+    if members.is_empty():return
+    var first=g.person(members[0])
+    g.s.awards.works.append({"key":str(id)+":group","artist":name,"region":first.region,"role":0,"group":true,"recording":true,"debut":false,"score":int(r.score),"day":g.s.day,"title":str(r.msg),"members":members.duplicate()})
+    while g.s.awards.works.size()>300:g.s.awards.works.pop_front()
+
 static func deadline(i,day):
     var first=int(SERIES[i][2])
     if day<=first:return first

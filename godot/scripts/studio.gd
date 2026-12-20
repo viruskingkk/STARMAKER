@@ -655,6 +655,7 @@ func restore_data(raw):
     if x.get("v",0)==8 and not x.has("finance"):x["finance"]=Finance.recover(x.get("log",[]),int(x.get("day",1)))
     if x.get("v",0)==8 and not x.has("archive"):x["archive"]=Archive.recover(x.get("people",{}))
     if x.get("v",0)==8 and not x.has("showbiz"):x["showbiz"]=Showbiz.fresh()
+    if x.get("v",0)==8 and x.get("showbiz") is Dictionary and not x.showbiz.has("notices"):x.showbiz["notices"]=[]
     if x.get("v",0)==8 and x.get("clock") is Dictionary and not x.clock.has("training"):
         x.clock["training"]=[]
     if x.get("v",0)==8 and x.get("people") is Dictionary:

@@ -21,7 +21,7 @@ const GOALS=[
  ["hostwork","節目製作人","完成 5 件主持作品","role3",5,"節目推手"]
 ]
 static func fresh():
-    return {"offers":[],"unlocked":[],"title":"","counts":{"events":0,"hosts":0,"guests":0,"nom":0,"win":0}}
+    return {"notices":[],"offers":[],"unlocked":[],"title":"","counts":{"events":0,"hosts":0,"guests":0,"nom":0,"win":0}}
 static func event_day(o):return int(o.due)+5
 static func start(o):return (event_day(o)-1)*3
 static func offer_key(i,d,id,kind):return "%d:%d:%s:%s"%[i,d,id,kind]
@@ -92,7 +92,39 @@ static func tick(g):
             if b.offers[i].status!="booked":ix=i;break
         if ix<0:break
         b.offers.remove_at(ix)
+    ceremony_notices(g)
     sync(g)
+
+# Announce ceremonies three days before the show, including events without nominations.
+static func ceremony_notices(g):
+    var b=g.s.showbiz
+    var day=int(g.s.day)
+    for i in Awards.SERIES.size():
+        var first=int(Awards.SERIES[i][2])
+        if day<first+2:continue
+        var due=first+int((day-first-2)/Awards.PERIOD)*Awards.PERIOD
+        if day>due+4:continue
+        if b.notices.any(func(n):return int(n.series)==i and int(n.due)==due):continue
+        var nominees=[]
+        for r in g.s.awards.rounds:
+            if int(r.series)!=i or int(r.due)!=due:continue
+            for n in r.nominees:
+                if n.members.any(func(id):return g.person(id).get("kind",-1)==3) and not nominees.has(n.artist):
+                    nominees.append(n.artist)
+        b.notices.append({"series":i,"due":due,"nominees":nominees,"seen":false})
+    b.notices=b.notices.filter(func(n):return int(n.due)>day-120)
+
+static func next_notice(g):
+    for n in g.s.showbiz.notices:
+        if not n.seen:return n
+    return {}
+
+static func acknowledge(g,i,due):
+    for n in g.s.showbiz.notices:
+        if int(n.series)==i and int(n.due)==due:
+            n.seen=true
+            return
+
 static func kind_name(kind):
     return {"nominee":"入圍出席","guest":"受邀嘉賓","host":"典禮主持"}.get(kind,"典禮")
 static func conflict(g,id,from_tick,to_tick):
@@ -124,7 +156,7 @@ static func accept(g,id):
         if o.person in t.members and lo<int(t.end) and hi>int(t.start):return g.fail("典禮與練習檔期衝突")
     for p in g.s.projects:
         for t in p.steps:
-            if t.state=="running" and t.who==o.person and lo<int(t.end) and hi>int(t.get("start",0)):return g.fail("典禮與製作檔期衝突")
+            if t.state=="running" and (t.who==o.person or o.person in t.get("members",[])) and lo<int(t.end) and hi>int(t.get("start",0)):return g.fail("典禮與製作檔期衝突")
     # Only one engagement per person per ceremony.
     for other in g.s.showbiz.offers:
         if other.person==o.person and other.series==o.series and other.due==o.due and other.status in ["booked","done"]:return g.fail("已安排此典禮")
@@ -169,6 +201,12 @@ static func title_name(g):
     return ""
 static func valid(b,g,x):
     if not b is Dictionary or not b.get("offers") is Array or b.offers.size()>400 or not b.get("unlocked") is Array or not b.get("title") is String or not b.get("counts") is Dictionary:return false
+    if not b.get("notices") is Array or b.notices.size()>40:return false
+    for n in b.notices:
+        if not n is Dictionary or not g.bounded(n.get("series"),0,Awards.SERIES.size()-1) or not g.bounded(n.get("due"),1,int(x.day)):return false
+        if not n.get("seen") is bool or not n.get("nominees") is Array or n.nominees.size()>100:return false
+        for name in n.nominees:
+            if not name is String or name.length()>50:return false
     var ids=GOALS.map(func(v):return v[0])
     for id in b.unlocked:
         if not id in ids:return false

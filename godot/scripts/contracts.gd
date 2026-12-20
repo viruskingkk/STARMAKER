@@ -53,6 +53,7 @@ static func submit(g,id,amount,years,renew=false,accepted=false):
 static func tick(g):
     for a in g.own():
         if a.id=="BOSS" or not a.has("deal") or int(a.deal.end)>int(g.s.day):continue
+        if g.Projects.group_reserved(g,a.id):continue
         if g.Schedule.occupied(g,a.id) or g.Showbiz.conflict(g,a.id,int(g.s.clock.tick),int(g.s.clock.tick)+135):continue
         var id=a.id
         for i in range(g.s.meta.groups.size()-1,-1,-1):

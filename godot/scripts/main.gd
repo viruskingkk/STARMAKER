@@ -204,6 +204,8 @@ var prod_title=0
 var prod_owner=0
 var prod_id=-1
 var prod_step=0
+var current_ceremony_notice={}
+var ceremony_notice_return=""
 var project_notice={}
 var project_notice_return=""
 var prod_helper=0
@@ -484,6 +486,12 @@ func render():
             project_notice_return=overlay
             project_notice=notice
             overlay="project_notice"
+    if flow=="" and overlay in ["","profile","archive","delegate","job_detail","looks","scout","bank"]:
+        var ceremony_notice=Showbiz.next_notice(model)
+        if not ceremony_notice.is_empty():
+            ceremony_notice_return=overlay
+            current_ceremony_notice=ceremony_notice
+            overlay="ceremony_notice"
     if flow=="" and overlay=="" and not (page==7 and exp_tab==7):
         for i in S.press.size():
             var offer=S.press[i]
@@ -534,6 +542,8 @@ func render():
             9:award_center()
     footer()
     if overlay in ["save","reset","sign","guide","import","advance","construct","event","disband"]: modal()
+    if overlay=="cancel_project":cancel_project_dialog()
+    if overlay=="ceremony_notice":ceremony_notice_dialog()
     if overlay=="project_notice":project_notice_dialog()
     if overlay=="press_prompt":press_prompt()
     if overlay=="job_detail":job_details()
@@ -1682,7 +1692,7 @@ func modal():
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
             txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.14     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"STARMAKER    /    0.8.15     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
@@ -2126,7 +2136,8 @@ func exp_groups():
         select_field(side,Business.FOCUS,group_focus,22,264,480,46,group_focus_set)
         var why=Prod.group_reason(model,exp_group,"practice")
         btn(side,"全員訓練 · $12,000",22,318,480,48,exp_group_action.bind(true) if why=="" else Callable(),Q,TEXT,20)
-        btn(side,"團體活動與通告",22,370,480,40,go_group_business,GOLD,INK,18)
+        btn(side,"團體活動",22,370,235,40,go_group_business,GOLD,INK,18)
+        btn(side,"製作團體歌曲",267,370,235,40,go_group_project,Q,MINT,18)
         btn(side,"團體演唱會",22,415,235,40,exp_group_action.bind(false),Q,MINT,18)
         btn(side,"全員休息",267,415,235,40,group_rest_action,Q,MINT,18)
         btn(side,"調整成員",22,463,235,50,exp_group_edit,Q,GOLD,19)
@@ -2154,6 +2165,14 @@ func exp_group_save():
 
 func group_focus_set(i):
     group_focus=i
+    render()
+
+var prod_group_target=""
+func go_group_project():
+    if exp_group<0 or exp_group>=S.meta.groups.size():return
+    var name=str(S.meta.groups[exp_group].name)
+    go_projects(0)
+    prod_group_target=name
     render()
 
 func go_group_business():
@@ -2551,7 +2570,7 @@ func award_fast_forward():
     var due=Awards.deadline(award_index,S.day)
     if S.day>=due+5:due+=Awards.PERIOD
     var target=due+5
-    while S.day<target and S.meta.pending.is_empty():
+    while S.day<target and S.meta.pending.is_empty() and Showbiz.next_notice(model).is_empty():
         model.advance()
     render()
     save_now()
@@ -3186,6 +3205,53 @@ func go_projects(role=0):
     exp_tab=5
     render()
 
+func cancel_project_dialog():
+    var dim=box(ui,0,0,1600,900,Color("070412cd"),0)
+    dim.mouse_filter=Control.MOUSE_FILTER_STOP
+    var p=box(dim,415,240,770,420,P,26,LINE)
+    txt(p,"取消製作企劃",34,25,700,60,31,GOLD,true)
+    txt(p,"已支付的費用不會退還。進行中的階段須先完成。",34,110,700,100,23,TEXT,false,LEFT,true)
+    btn(p,"返回",34,315,329,65,back,Q,TEXT,22)
+    btn(p,"確定取消",394,315,338,65,cancel_project_confirm,GOLD,INK,22)
+
+func cancel_project_confirm():
+    var r=Projects.cancel(model,prod_id)
+    overlay=""
+    if r.ok:prod_id=-1
+    finish(r)
+    save_now()
+
+func ceremony_notice_dialog():
+    if current_ceremony_notice.is_empty():return
+    var n=current_ceremony_notice
+    var series=Awards.SERIES[int(n.series)]
+    var dim=box(ui,0,0,1600,900,Color("070412cd"),0)
+    dim.mouse_filter=Control.MOUSE_FILTER_STOP
+    var p=box(dim,415,150,770,598,P,26,LINE)
+    image_at(p,STAGES[int(n.series)],535,26,199,160)
+    txt(p,"頒獎典禮通知",34,25,490,59,31,GOLD,true)
+    txt(p,series[0],34,90,490,55,28,TEXT,true)
+    txt(p,"第 %d 天頒獎 · 距今 %d 天"%[int(n.due)+5,maxi(0,int(n.due)+5-int(S.day))],34,153,490,45,21,MINT)
+    txt(p,"旗下入圍名單" if not n.nominees.is_empty() else "目前無旗下入圍者",34,224,700,45,23,GOLD,true)
+    txt(p,"、".join(PackedStringArray(n.nominees)) if not n.nominees.is_empty() else "人氣較高的藝人仍有機會收到嘉賓或主持邀約。",34,275,700,130,22,TEXT,false,LEFT,true)
+    btn(p,"稍後查看",34,481,329,71,ceremony_notice_ack.bind(false),Q,TEXT,22)
+    btn(p,"查看典禮與邀約",394,481,338,71,ceremony_notice_ack.bind(true),GOLD,INK,22)
+
+func ceremony_notice_ack(open_page):
+    if current_ceremony_notice.is_empty():return
+    var n=current_ceremony_notice
+    Showbiz.acknowledge(model,int(n.series),int(n.due))
+    current_ceremony_notice={}
+    overlay=ceremony_notice_return
+    if open_page:
+        award_index=int(n.series)
+        award_page=int(award_index/6)
+        award_tab=0
+        page=9
+        overlay=""
+    render()
+    save_now()
+
 func project_notice_dialog():
     if project_notice.is_empty():return
     var p=Projects.find(model,project_notice.project)
@@ -3263,7 +3329,8 @@ func prod_select(i):
 
 func prod_create():
     if prod_owners.is_empty() or prod_titles.is_empty():return
-    var r=Projects.create(model,prod_owners[prod_owner],prod_type,prod_titles[prod_title])
+    var owner=str(prod_owners[prod_owner])
+    var r=Projects.create_group(model,int(owner.substr(6)),prod_type,prod_titles[prod_title]) if owner.begins_with("group:") else Projects.create(model,owner,prod_type,prod_titles[prod_title])
     if r.ok:
         prod_id=r.id
         prod_step=0
@@ -3313,10 +3380,18 @@ func project_center():
         for a in model.own():
             if not S.meta.trainees.has(a.id) and (a.role==Projects.ROLES[prod_type] or a.sub==Projects.ROLES[prod_type]):
                 prod_owners.append(a.id)
+        if prod_type in [0,1]:
+            for i in S.meta.groups.size():prod_owners.append("group:"+str(i))
+        var owner_names=prod_owners.map(func(id):return "團體 · "+str(S.meta.groups[int(id.substr(6))].name) if str(id).begins_with("group:") else model.label(model.person(id)))
+        if prod_group_target!="":
+            for i in prod_owners.size():
+                var id=str(prod_owners[i])
+                if id.begins_with("group:") and S.meta.groups[int(id.substr(6))].name==prod_group_target:prod_owner=i
+            prod_group_target=""
         prod_owner=clampi(prod_owner,0,maxi(0,prod_owners.size()-1))
-        txt(left,"主藝人",21,336,465,30,18,MUTED)
+        txt(left,"主藝人／歌唱團體",21,336,465,30,18,MUTED)
         if not prod_owners.is_empty():
-            select_field(left,prod_owners.map(func(id):return model.label(model.person(id))),prod_owner,21,367,468,48,prod_change_owner)
+            select_field(left,owner_names,prod_owner,21,367,468,48,prod_change_owner)
         else:txt(left,"沒有對應職涯的已出道藝人",21,367,468,48,19,ROSE)
         btn(left,"建立企劃",21,451,468,64,prod_create if not prod_owners.is_empty() and not prod_titles.is_empty() else Callable(),GOLD,INK,22)
     else:
@@ -3324,9 +3399,11 @@ func project_center():
         txt(left,"《"+p.title+"》",21,85,468,66,25,GOLD,true,LEFT,true)
         var owner=model.person(p.owner)
         doll(left,owner,155,159,177)
-        txt(left,model.label(owner),21,397,468,45,24,TEXT,true,CENTER)
+        txt(left,str(p.get("group",model.label(owner))),21,397,468,45,24,TEXT,true,CENTER)
         txt(left,Projects.TYPES[p.type]+" · "+("已發表" if p.status=="released" else "製作中"),21,443,468,35,18,MINT,false,CENTER)
-        txt(left,"發表次數 "+str(p.attempts),21,482,468,37,18,MUTED,false,CENTER)
+        if p.status=="draft":
+            btn(left,"取消企劃",21,482,468,43,func():overlay="cancel_project";render(),Q,ROSE,18)
+        else:txt(left,"發表次數 "+str(p.attempts),21,482,468,37,18,MUTED,false,CENTER)
     var right=box(ui,555,239,1018,546,P,20,LINE)
     if prod_id<0:
         txt(right,"製作流程",25,20,960,50,27,GOLD,true)
@@ -3377,14 +3454,15 @@ func project_center():
                 if a.id==p.owner or S.meta.trainees.has(a.id):continue
                 if a.kind!=3 and Scout.stage(model,a.id)==0:continue
                 prod_helpers_ids.append(a.id)
-                names.append(model.label(a)+" · "+cash(6000+int(a.stats[d[1]])*160))
+                names.append(model.label(a)+(" · 團員創作" if a.id in p.get("members",[]) else " · "+cash(6000+int(a.stats[d[1]])*160)))
         prod_helper=clampi(prod_helper,0,names.size()-1)
         txt(detail,"執行人員",17,108,460,35,18,MUTED)
         select_field(detail,names,prod_helper,17,146,460,53,prod_choose_helper)
-        var duration=int(d[2])*(2 if prod_helper==0 and not d[4] else 1)
+        var internal=prod_helper==0 or prod_helpers_ids[prod_helper] in p.get("members",[])
+        var duration=int(d[2])*(2 if internal and not d[4] else 1)
         txt(detail,"時間 · %d 個時段"%duration,17,210,460,42,19,TEXT)
-        txt(detail,"合作費 · "+cash(0 if prod_helper==0 else 6000+int(model.person(prod_helpers_ids[prod_helper]).stats[d[1]])*160),17,257,460,43,19,MUTED)
-        if d[4]:txt(detail,"此階段由主藝人執行",17,306,460,44,18,MUTED)
+        txt(detail,"合作費 · "+cash(0 if prod_helper==0 or prod_helpers_ids[prod_helper] in p.get("members",[]) else 6000+int(model.person(prod_helpers_ids[prod_helper]).stats[d[1]])*160),17,257,460,43,19,MUTED)
+        if d[4]:txt(detail,"全團共同錄音" if p.has("group") and int(d[1])==0 else "此階段由主藝人執行",17,306,460,44,18,MUTED)
         btn(detail,"安排此階段",17,411,460,65,prod_assign,GOLD,INK,22)
 
 var listing_price="250"

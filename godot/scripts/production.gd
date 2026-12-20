@@ -269,6 +269,7 @@ static func create_group(g,name,members):
 static func update_group(g,index,members):
     if index<0 or index>=g.s.meta.groups.size():return g.fail("找不到團體")
     var group=g.s.meta.groups[index]
+    if g.Projects.draft_group(g,group.name):return g.fail("團體有製作中的音樂企劃")
     if g.s.press.any(func(o):return o.kind==1 and o.title==group.name and o.status=="booked"):return g.fail("團體發布會進行中")
     if members.size()<2 or members.size()>10:return g.fail("請選 2 至 10 位歌手")
     if g.s.clock.active.any(func(j):return j.group==group.name) or g.s.clock.training.any(func(t):return t.group==group.name):
@@ -375,6 +376,7 @@ static func group_action(g,index,practice,contract={}):
 static func disband(g,index):
     if index<0 or index>=g.s.meta.groups.size():return g.fail("找不到團體")
     var name=g.s.meta.groups[index].name
+    if g.Projects.draft_group(g,name):return g.fail("團體有製作中的音樂企劃")
     for j in g.s.clock.active:
         if j.group==name:return g.fail("團體工作進行中，無法解散")
     for t in g.s.clock.get("training",[]):

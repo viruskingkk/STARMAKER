@@ -160,17 +160,31 @@ static func ready(p,i):
     for dep in defs[i][3]:
         if p.steps[dep].state!="done":return false
     return true
+static func draft_group(g,name):
+    return g.s.projects.any(func(p):return p.status=="draft" and p.get("group","")==name)
+
+static func group_reserved(g,id):
+    return g.s.projects.any(func(p):return p.status=="draft" and id in p.get("members",[]))
+
+static func cancel(g,id):
+    var p=find(g,id)
+    if p.is_empty() or p.status!="draft":return g.fail("只能取消製作中的企劃")
+    if p.steps.any(func(t):return t.state=="running"):return g.fail("請等待進行中的階段完成")
+    g.s.projects.erase(p)
+    g.logit("取消企劃","《"+p.title+"》",0)
+    return g.good("已取消企劃，已支付費用不退還")
+
 static func busy(g,id):
     for p in g.s.projects:
         for t in p.steps:
-            if t.state=="running" and t.who==id:return true
+            if t.state=="running" and (t.who==id or id in t.get("members",[])):return true
     return false
 static func activity(g,id):
     for p in g.s.projects:
         var defs=stages(int(p.type))
         for i in p.steps.size():
             var t=p.steps[i]
-            if t.state=="running" and t.who==id:
+            if t.state=="running" and (t.who==id or id in t.get("members",[])):
                 return {"label":"正在"+defs[i][0]+"中","left":g.Schedule.remaining(t,g.s.clock.tick),"type":"production"}
     return {}
 static func find(g,id):
@@ -184,7 +198,7 @@ static func create(g,owner,type,title):
     if a.role!=ROLES[type] and a.sub!=ROLES[type]:return g.fail("需具備對應主職或副職")
     if g.s.projects.size()>=100:return g.fail("製作企劃已達上限")
     for p in g.s.projects:
-        if p.owner==owner and p.status=="draft":return g.fail("此藝人已有製作中的企劃")
+        if p.status=="draft" and (p.owner==owner or owner in p.get("members",[])):return g.fail("此藝人已有製作中的企劃")
         if p.title==title and p.type==type:return g.fail("此作品名稱已使用，請選擇其他名稱")
     var steps=[]
     for d in stages(type):steps.append({"state":"open","who":"","end":0,"quality":0})
@@ -193,26 +207,52 @@ static func create(g,owner,type,title):
     g.s.projects.append({"id":id,"owner":owner,"type":type,"title":title,"status":"draft","steps":steps,"attempts":0,"day":g.s.day})
     g.logit("立項","《"+title+"》",0)
     return {"ok":true,"msg":"已建立製作企劃","id":id}
+static func create_group(g,index,type,title):
+    if index<0 or index>=g.s.meta.groups.size() or type not in [0,1]:return g.fail("請選擇歌唱團體及音樂作品")
+    var group=g.s.meta.groups[index]
+    for id in group.members:
+        var a=g.person(id)
+        if a.is_empty() or a.kind!=3 or g.s.meta.trainees.has(id):return g.fail("團員須為已出道的旗下藝人")
+        for p in g.s.projects:
+            if p.status=="draft" and (p.owner==id or id in p.get("members",[])):return g.fail("團員已有製作中的企劃")
+    var r=create(g,group.members[0],type,title)
+    if r.ok:
+        var p=find(g,r.id)
+        p["group"]=str(group.name)
+        p["members"]=group.members.duplicate()
+        g.logit("團體立項",group.name+" · 《"+title+"》",0)
+    return r
+
 static func assign(g,id,i,helper=""):
     var p=find(g,id)
     if p.is_empty() or p.status!="draft" or not ready(p,i):return g.fail("前置階段尚未完成")
     var d=stages(int(p.type))[i]
+    var members=p.get("members",[])
+    var group_recording=not members.is_empty() and int(d[1])==0
     if d[4] and helper!="":return g.fail("此階段需由主藝人執行")
+    for member in members:
+        if g.person(member).get("kind",-1)!=3:return g.fail("團員已離開公司")
     var who=p.owner if helper=="" else helper
     var a=g.person(who)
     if a.is_empty() or (a.kind!=3 and g.Scout.stage(g,who)==0):return g.fail("合作藝人尚未發掘")
     if g.Schedule.occupied(g,who) or g.Showbiz.conflict(g,who,int(g.s.clock.tick),int(g.s.clock.tick)+int(d[2])*2):return g.fail("藝人已有排程")
     if a.kind==3 and g.reason(a,"train")!="":return g.fail(g.reason(a,"train"))
     if who==p.owner and helper!="":return g.fail("請選擇自己創作")
-    var fee=0 if who==p.owner else 6000+int(a.stats[d[1]])*160
+    if group_recording:
+        for member in members:
+            if g.Schedule.occupied(g,member) or g.Showbiz.conflict(g,member,int(g.s.clock.tick),int(g.s.clock.tick)+int(d[2])):
+                return g.fail("團員已有排程")
+            if g.reason(g.person(member),"train")!="":return g.fail("團員目前無法錄音")
+    var fee=0 if who==p.owner or who in members else 6000+int(a.stats[d[1]])*160
     if g.s.funds<fee:return g.fail("合作費不足")
-    var duration=int(d[2])*(2 if who==p.owner and not d[4] else 1)
+    var duration=int(d[2])*(2 if (who==p.owner or who in members) and not d[4] else 1)
     var t=p.steps[i]
     t.state="running"
     t.who=who
     t.end=int(g.s.clock.tick)+duration
     t.fee=fee
     t.start=int(g.s.clock.tick)
+    if group_recording:t["members"]=members.duplicate()
     if fee>0:g.logit("製作合作","《"+p.title+"》 · "+d[0],-fee)
     else:g.logit("製作排程","《"+p.title+"》 · "+d[0],0)
     return g.good("已安排 "+d[0])
@@ -225,13 +265,22 @@ static func tick(g):
             if t.state!="running" or int(t.end)>int(g.s.clock.tick):continue
             var a=g.person(t.who)
             var skill=int(defs[i][1])
-            t.quality=clampi(roundi(a.stats[skill]*0.72+a.mood*0.2-a.fatigue*0.12+g.roll(13)),10,100)
+            var base=float(a.stats[skill])*0.72+a.mood*0.2-a.fatigue*0.12
+            if t.has("members") and not t.members.is_empty():
+                base=0.0
+                for member in t.members:
+                    var singer=g.person(member)
+                    base+=singer.stats[skill]*0.72+singer.mood*0.2-singer.fatigue*0.12
+                base/=t.members.size()
+            t.quality=clampi(roundi(base+g.roll(13)),10,100)
             t.state="done"
             t["notice"]="pending"
-            if a.kind==3:
-                g.gain_skill(a,skill,12)
-                a.fatigue=mini(100,a.fatigue+10)
-                a.used=g.s.day-1
+            for member in t.get("members",[t.who]):
+                var participant=g.person(member)
+                if participant.kind==3:
+                    g.gain_skill(participant,skill,12)
+                    participant.fatigue=mini(100,participant.fatigue+10)
+                    participant.used=g.s.day-1
             g.logit("製作完成","《"+p.title+"》 · "+defs[i][0],0)
 # Pending notices live with the stage so they survive saving and loading.
 static func next_notice(g):
@@ -257,6 +306,9 @@ static func publish(g,id):
     var p=find(g,id)
     if p.is_empty() or p.status!="draft" or not complete(p):return g.fail("所有製作階段完成後才能發表")
     var a=g.person(p.owner)
+    var members=p.get("members",[p.owner])
+    for member in members:
+        if g.person(member).get("kind",-1)!=3:return g.fail("團員已離開公司")
     var quality=roundi(p.steps.reduce(func(sum,t):return sum+int(t.quality),0)/float(p.steps.size()))
     var fee=12000+int(p.type)*4500
     if g.s.funds<fee:return g.fail("發表預算不足")
@@ -265,10 +317,14 @@ static func publish(g,id):
     var chance=clampi(42+int(quality*0.55)-int(p.attempts-1)*2,35,95)
     if g.roll(100)>=chance:
         p.last_result="發表失敗"
-        var lost=mini(int(a.fans),maxi(80,int(a.fans*0.015)))
-        a.fans-=lost
-        a.mood=maxi(0,a.mood-8)
-        a.reputation=maxi(0,a.reputation-3)
+        var lost=0
+        for member in members:
+            var artist=g.person(member)
+            var loss=mini(int(artist.fans),maxi(80,int(artist.fans*0.015)))
+            lost+=loss
+            artist.fans-=loss
+            artist.mood=maxi(0,artist.mood-8)
+            artist.reputation=maxi(0,artist.reputation-3)
         g.s.rep=maxi(0,g.s.rep-2)
         # Rework the final stage before another attempt.
         var last=p.steps.size()-1
@@ -280,20 +336,34 @@ static func publish(g,id):
     var role=int(ROLES[p.type])
     var fans=quality*(35+int(p.type)*12)
     var pay=roundi((30000+int(p.type)*18000)*pow(quality/65.0,1.5))
-    a.fans+=fans
-    a.fame[role]+=fans
-    a.credits[role]+=1
-    a.xp[role]+=20
-    a.earned+=pay
-    a.mood=mini(100,a.mood+4)
+    for member in members:
+        var artist=g.person(member)
+        var share=int(fans/members.size())
+        artist.fans+=share
+        artist.fame[role]+=share
+        artist.credits[role]+=1
+        artist.xp[role]+=20
+        artist.earned+=int(pay/members.size())
+        artist.mood=mini(100,artist.mood+4)
     g.s.rep+=maxi(1,int(quality/20))
     var r={"ok":true,"id":a.id,"name":g.label(a),"msg":"《"+p.title+"》","day":g.s.day,"role":role,"guest":"","pay":pay,"gross":pay,"fee":0,"fans":fans,"score":quality,"metric_name":"發表評價","metric_value":quality,"metric_unit":"分"}
     if role==0:r["tracks"]=Music.tracks_for(p.title,int(p.type)==1)
-    a.works.push_front(r)
-    if a.works.size()>64:a.works.pop_back()
-    Archive.record(g,a.id,r)
-    g.Awards.record(g,{"id":p.id,"members":[a.id],"partner":"","group":"","role":role,"tier":0},r)
-    g.Press.offer(g,0,p.title,[a.id])
+    for member in members:
+        var artist=g.person(member)
+        var credit=r.duplicate(true)
+        credit.id=member
+        credit.name=g.label(artist)
+        credit.pay=int(pay/members.size())
+        credit.fans=int(fans/members.size())
+        if p.has("group"):credit["guest"]=p.group
+        artist.works.push_front(credit)
+        if artist.works.size()>64:artist.works.pop_back()
+        Archive.record(g,member,credit)
+    if p.has("group"):
+        g.Awards.record_group(g,p.id,p.group,members,r)
+    else:
+        g.Awards.record(g,{"id":p.id,"members":[a.id],"partner":"","group":"","role":role,"tier":0},r)
+    g.Press.offer(g,0,p.title,members)
     g.Production.mark(g,"jobs")
     g.logit("作品發表",g.label(a)+" · 《"+p.title+"》",pay)
     return {"ok":true,"msg":"《"+p.title+"》發表成功 · 評價 "+str(quality)}
@@ -309,7 +379,16 @@ static func valid(rows,g,x):
         p.type=int(p.type)
         p.attempts=int(p.attempts)
         if not p.get("steps") is Array or p.steps.size()!=stages(int(p.type)).size():return false
+        if p.has("group"):
+            if not p.group is String or not p.get("members") is Array or p.members.size()<2 or p.members.size()>10 or int(p.type)>1:return false
+            if not p.members.has(p.owner):return false
+            for member in p.members:
+                if not x.people.has(member):return false
         for t in p.steps:
+            if t is Dictionary and t.has("members"):
+                if not t.members is Array or t.members.size()>10:return false
+                for member in t.members:
+                    if not x.people.has(member):return false
             if not t is Dictionary or t.get("state") not in ["open","running","done"]:return false
             if t.state=="running" and (not x.people.has(t.get("who")) or not g.bounded(t.get("end"),int(x.clock.tick)+1,int(x.clock.tick)+100)):return false
             if not g.bounded(t.get("quality"),0,100):return false
