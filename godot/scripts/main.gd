@@ -1758,7 +1758,7 @@ func modal():
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
             txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.19     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"STARMAKER    /    0.8.20     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
@@ -2534,7 +2534,7 @@ func exp_events():
         var e=Prod.EVENTS[int(h.index)]
         var a=model.person(h.who)
         txt(p,"第 %d 天  ·  %s  ·  %s"%[h.day,model.label(a),e[0]],23,68+i*57,968,30,19,TEXT,true)
-        txt(p,e[2][int(h.choice)][0],24,96+i*57,967,26,16,MUTED)
+        txt(p,Prod.EVENT_FALLBACK[0] if int(h.choice)==2 else e[2][int(h.choice)][0],24,96+i*57,967,26,16,MUTED)
     btn(p,"‹",699,489,72,43,exp_page_set.bind(exp_page-1) if exp_page>0 else Callable(),Q,GOLD)
     txt(p,"%d / %d"%[exp_page+1,pages],775,489,113,43,18,TEXT,true,CENTER)
     btn(p,"›",896,489,72,43,exp_page_set.bind(exp_page+1) if exp_page+1<pages else Callable(),Q,GOLD)
@@ -2547,10 +2547,12 @@ func exp_event_modal(p):
     txt(p,"第 %d 天 · %s · %s"%[S.day,Schedule.SHIFTS[int(pending.get("shift",0))],model.label(a)],34,111,695,40,19,MINT,true)
     txt(p,e[0],34,154,692,54,29,GOLD,true)
     txt(p,e[1],34,210,692,95,22,TEXT,false,LEFT,true)
-    for i in e[2].size():
-        var o=e[2][i]
-        var y=321+i*112
-        var p2=box(p,32,y,705,103,Q,14,LINE)
+    var choices=Prod.event_options(model,int(pending.index))
+    for i in choices.size():
+        var o=choices[i]
+        var compact=choices.size()>2
+        var y=306+i*91 if compact else 321+i*112
+        var p2=box(p,32,y,705,86 if compact else 103,Q,14,LINE)
         var effects=[]
         if o[1]!=0:effects.append("資金 "+("%+d"%o[1]))
         if o[2]!=0:effects.append("粉絲 "+("%+d"%o[2]))
@@ -2558,9 +2560,9 @@ func exp_event_modal(p):
         if o[4]!=0:effects.append("疲勞 "+("%+d"%o[4]))
         if o[5]>=0:effects.append(Model.SKILLS[o[5]]+" +"+str(o[6]))
         if o[7]!=0:effects.append("聲望 "+("%+d"%o[7]))
-        txt(p2,o[0],14,8,380,38,21,TEXT,true)
-        txt(p2," · ".join(effects),14,46,470,48,16,MUTED,false,LEFT,true)
-        btn(p2,"選擇" if o[1]>=0 or S.funds>=-o[1] else "資金不足",502,22,189,59,exp_resolve.bind(i) if o[1]>=0 or S.funds>=-o[1] else Callable(),GOLD,INK,20)
+        txt(p2,o[0],14,3 if compact else 8,380,38,21,TEXT,true)
+        txt(p2," · ".join(effects),14,39 if compact else 46,470,42,16,MUTED,false,LEFT,true)
+        btn(p2,"選擇" if o[1]>=0 or S.funds>=-o[1] else "資金不足",502,14 if compact else 22,189,55 if compact else 59,exp_resolve.bind(i) if o[1]>=0 or S.funds>=-o[1] else Callable(),GOLD,INK,20)
 
 func exp_resolve(i):
     var r=Prod.resolve(model,i)

@@ -64,5 +64,12 @@ func _initialize():
     var broken=g.s.duplicate(true)
     broken.seasons.cycle.people["S01"]={"roles":[]}
     check(not copy.restore_data(JSON.stringify(broken)),"reject invalid season data")
+    var poor=G.new()
+    poor.s.funds=-1
+    var event_index=poor.Production.EVENTS.find_custom(func(e):return e[0]=="公益物資整理")
+    poor.s.meta.pending={"index":event_index,"who":"S01","day":1,"shift":0}
+    check(poor.Production.event_options(poor,event_index).size()==3,"unaffordable event fallback")
+    check(poor.Production.resolve(poor,2).ok and poor.s.meta.pending.is_empty(),"fallback resolves")
+    check(copy.restore_data(JSON.stringify(poor.s)),"fallback history persists")
     print("SEASONS ",checks," checks, ",failed," failures")
     quit(1 if failed else 0)

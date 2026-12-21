@@ -411,12 +411,20 @@ static func event_shift(g):
     var a=g.own()[g.roll(g.own().size())]
     m.pending={"index":event_index,"who":a.id,"day":g.s.day,"shift":int(g.s.clock.tick)%3}
 
+const EVENT_FALLBACK=["暫緩處理",0,0,-4,0,-1,0,-1]
+static func event_options(g,index):
+    var choices=EVENTS[index][2].duplicate()
+    if choices.all(func(o):return int(o[1])<0 and g.s.funds < -int(o[1])):
+        choices.append(EVENT_FALLBACK)
+    return choices
+
 static func resolve(g,choice):
     var m=g.s.meta
     if m.pending.is_empty():return g.fail("目前沒有待處理事件")
     var e=EVENTS[int(m.pending.index)]
-    if choice<0 or choice>=e[2].size():return g.fail("無效選項")
-    var o=e[2][choice]
+    var choices=event_options(g,int(m.pending.index))
+    if choice<0 or choice>=choices.size():return g.fail("無效選項")
+    var o=choices[choice]
     var a=g.person(m.pending.who)
     if a.is_empty():return g.fail("事件人物不存在")
     if o[1]<0 and g.s.funds < -o[1]:return g.fail("資金不足")
@@ -470,7 +478,7 @@ static func valid(m,g,x):
     if not m.pending.is_empty():
         if not g.bounded(m.pending.get("index"),0,EVENTS.size()-1) or not people.has(m.pending.get("who","")) or not g.bounded(m.pending.get("day"),1,1000000):return false
     for h in m.history:
-        if not h is Dictionary or not g.bounded(h.get("index"),0,EVENTS.size()-1) or not people.has(h.get("who","")) or not g.bounded(h.get("day"),1,1000000) or not g.bounded(h.get("choice"),0,1):return false
+        if not h is Dictionary or not g.bounded(h.get("index"),0,EVENTS.size()-1) or not people.has(h.get("who","")) or not g.bounded(h.get("day"),1,1000000) or not g.bounded(h.get("choice"),0,2):return false
     return true
 
 static func legacy_metrics(x):

@@ -13,7 +13,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       GODOT_VERSION: 4.8-stable
-      RELEASE_TAG: v0.8.19-desktop
+      RELEASE_TAG: v0.8.20-desktop
     steps:
       - uses: actions/checkout@v4
       - name: Install Godot and desktop templates
@@ -44,13 +44,13 @@ jobs:
           "$GODOT" --headless --path godot --export-release Windows
           "$GODOT" --headless --path godot --export-release Mac
           cp build/STARMAKER.exe dist/windows/STARMAKER.exe
-          printf '%s\n' '星途製作人 STARMAKER v0.8.19' '請解壓縮後執行 STARMAKER.exe。' > dist/windows/使用說明.txt
-          (cd dist/windows && zip -q -9 ../STARMAKER_v0.8.19_Windows.zip STARMAKER.exe 使用說明.txt)
-          cp build/STARMAKER.zip dist/STARMAKER_v0.8.19_macOS.zip
+          printf '%s\n' '星途製作人 STARMAKER v0.8.20' '請解壓縮後執行 STARMAKER.exe。' > dist/windows/使用說明.txt
+          (cd dist/windows && zip -q -9 ../STARMAKER_v0.8.20_Windows.zip STARMAKER.exe 使用說明.txt)
+          cp build/STARMAKER.zip dist/STARMAKER_v0.8.20_macOS.zip
           cd dist
-          unzip -tq STARMAKER_v0.8.19_Windows.zip
-          unzip -tq STARMAKER_v0.8.19_macOS.zip
-          sha256sum STARMAKER_v0.8.19_*.zip > SHA256SUMS.txt
+          unzip -tq STARMAKER_v0.8.20_Windows.zip
+          unzip -tq STARMAKER_v0.8.20_macOS.zip
+          sha256sum STARMAKER_v0.8.20_*.zip > SHA256SUMS.txt
       - name: Publish desktop downloads
         shell: bash
         run: |
@@ -59,4 +59,4 @@ jobs:
             echo "Release already exists; refusing to overwrite published files."
             exit 1
           fi
-          gh release create "$RELEASE_TAG" dist/STARMAKER_v0.8.19_Windows.zip dist/STARMAKER_v0.8.19_macOS.zip dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title "STARMAKER v0.8.19 Desktop" --notes "Windows x64 and macOS universal exports. Extract before launching. macOS builds are not notarized."
+          gh release create "$RELEASE_TAG" dist/STARMAKER_v0.8.20_Windows.zip dist/STARMAKER_v0.8.20_macOS.zip dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title "STARMAKER v0.8.20 Desktop" --notes "Windows x64 and macOS universal exports. Extract before launching. macOS builds are not notarized."
