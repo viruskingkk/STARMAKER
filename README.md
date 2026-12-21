@@ -1,10 +1,10 @@
 # 星途製作人 STARMAKER
 
-Godot 4.8 經紀公司經營遊戲，版本 0.8.15。
+Godot 4.8 經紀公司經營遊戲，版本 0.8.16。
 
 ## Windows 與 macOS
 
-[下載桌面版](https://github.com/viruskingkk/STARMAKER/releases/tag/v0.8.15-desktop)
+[下載桌面版](https://github.com/viruskingkk/STARMAKER/releases/tag/v0.8.16-desktop)
 
 Windows 提供 x64 版，macOS 提供 Intel 與 Apple Silicon 通用版。解壓縮後執行。macOS 版本未經 Apple 公證。
 

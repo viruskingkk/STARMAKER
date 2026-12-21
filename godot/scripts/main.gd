@@ -27,6 +27,7 @@ const BG=preload("res://art/agency.png")
 const HOME_BG=preload("res://art/headquarters.png")
 const EMBLEM=preload("res://art/icon.svg")
 const LOGO=preload("res://art/starmaker_logo.png")
+const TRAINEE_FACES=preload("res://art/trainee_faces.webp")
 const EXTRA_FACES=[preload("res://art/faces4.png"),preload("res://art/faces5.png")]
 const FACES=[preload("res://art/faces0.png"),preload("res://art/faces1.png"),preload("res://art/faces2.png"),preload("res://art/faces3.png")]
 const TV_ART=preload("res://art/banner2.png")
@@ -407,6 +408,13 @@ func cash(n):
     return ("−$" if n<0 else "$")+number(abs(n))
 
 func face(id):
+    if id>=150 and id<166:
+        var tile=AtlasTexture.new()
+        tile.atlas=TRAINEE_FACES
+        var k=id-150
+        tile.region=Rect2((k%4)*256+3,(k/4)*256+3,250,250)
+        tile.filter_clip=true
+        return tile
     if id>=102 and id<150:
         var extra=AtlasTexture.new()
         extra.atlas=EXTRA_FACES[(id-102)/24]
@@ -1575,7 +1583,7 @@ func creator():
         txt(p,d[0],x,y,61,52,18,MUTED)
         if d[2].is_empty():
             if i==3:
-                var age=input(p,str(draft.age),"18–55",x+59,y,196,52,set_text.bind("age"))
+                var age=input(p,str(draft.age),"13–55",x+59,y,196,52,set_text.bind("age"))
                 age.max_length=2
             else:input(p,draft[d[1]],"2–24 個字" if i==0 else "可留空",x+59,y,196,52,set_text.bind(d[1]))
         else:
@@ -1590,7 +1598,7 @@ func creator():
     p=box(ui,1038,174,535,607,P,20,LINE)
     txt(p,"能力配置",21,10,208,55,24,TEXT,true)
     chip(p,("保留養成成果" if editing else "還有 %d / 18 點"%model.remaining(draft)),293,21,221,MINT)
-    txt(p,"編輯外觀不會重置經驗。" if editing else "每點 +5，初始上限 65，簽約後可再訓練。",20,69,503,40,18,MUTED)
+    txt(p,"編輯外觀不會重置經驗。" if editing else "13–17 歲以練習生身分加入。",20,69,503,40,18,MUTED)
     for i in 8:
         var y=118+i*50
         var n=draft.stats[i]
@@ -1623,19 +1631,19 @@ func commit_draft():
     else:toast(r.msg)
 func open_looks():
     overlay="looks"
-    target_index=int(draft.face/24) if draft.face<96 else (4+int((draft.face-102)/24) if draft.face>=102 else 0)
+    target_index=6 if draft.face>=150 else (int(draft.face/24) if draft.face<96 else (4+int((draft.face-102)/24) if draft.face>=102 else 0))
     render()
 func looks():
     section("挑選形象照","點選造型後會同步建議的 Q 版髮型與配色，可再自由調整。")
-    for i in 6:
-        btn(ui,(Model.ROLES+["新增頭像 I","新增頭像 II"])[i],30,177+i*55,232,48,look_page.bind(i),GOLD if target_index==i else Q,INK if target_index==i else TEXT)
+    for i in 7:
+        btn(ui,(Model.ROLES+["新增頭像 I","新增頭像 II","練習生頭像"])[i],30,177+i*48,232,43,look_page.bind(i),GOLD if target_index==i else Q,INK if target_index==i else TEXT)
     btn(ui,"專屬女創辦人",30,500,232,60,choose_look.bind(99),Q,GOLD)
     btn(ui,"專屬男創辦人",30,572,232,60,choose_look.bind(100),Q,GOLD)
     btn(ui,"‹  返回創角",30,688,232,62,back,Q,TEXT,21)
-    for j in 24:
+    for j in (16 if target_index==6 else 24):
         var x=414+j%6*156
         var y=171+j/6*155
-        var id=target_index*24+j if target_index<4 else 102+(target_index-4)*24+j
+        var id=150+j if target_index==6 else (target_index*24+j if target_index<4 else 102+(target_index-4)*24+j)
         box(ui,x-3,y-3,148,148,GOLD if id==draft.face else Q,6)
         image_at(ui,face(id),x,y,142,142)
         btn(ui,"",x,y,142,142,choose_look.bind(id),Color.TRANSPARENT)
@@ -1692,7 +1700,7 @@ func modal():
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
             txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.15     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"STARMAKER    /    0.8.16     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
@@ -2269,7 +2277,7 @@ func exp_trainees():
     var names=options.map(func(v):return ("練習生 · " if trainees.has(v.id) else "新人 · ")+v.name+" / "+v.job)
     select_field(p,names,exp_trainee_page,20,18,1006,55,exp_trainee_select)
     var level=Scout.stage(model,a.id)
-    txt(p,a.region+"   ·   "+a.job+("   ·   "+a.specialty if level>=3 else ""),23,87,1000,44,22,MINT,true)
+    txt(p,a.region+"   ·   "+str(a.age)+" 歲   ·   "+a.job+("   ·   "+a.specialty if level>=3 else ""),23,87,1000,44,22,MINT,true)
     txt(p,a.bio if level>=3 else "可安排試鏡，或先存入人才庫。",23,134,1002,62,20,TEXT,false,LEFT,true)
     txt(p,"主職綜合能力   "+(str(model.score(a,a.role))+" / 100" if level>=3 else "待試鏡"),23,206,600,43,23,TEXT,true)
     if trainees.has(a.id):
@@ -2712,6 +2720,7 @@ func scout_center():
     select_field(p,["全部職涯"]+Model.ROLES,scout_role+1,160,188,570,48,scout_set_role)
     var d=Scout.DAYS[scout_place]
     txt(p,"搜尋 %d 至 %d 天 · 費用 %s"%[d[0],d[1],cash(Scout.COST[scout_place])],24,249,700,49,21,TEXT)
+    if scout_place==0:txt(p,"校園搜尋優先發現 13–17 歲候選人",24,280,700,24,16,MINT)
     btn(p,"派遣搜尋",24,305,706,58,scout_search if Scout.available(model,scout_agent) else Callable(),GOLD,INK,22)
     txt(p,"進行中的派遣",24,378,700,40,21,MINT,true)
     if S.scouting.jobs.is_empty():txt(p,"目前沒有派遣。",24,426,700,45,19,MUTED)
@@ -2889,7 +2898,7 @@ func rename_dialog():
     dim.mouse_filter=Control.MOUSE_FILTER_STOP
     var p=box(dim,405,104,790,692,P,24,LINE)
     txt(p,"修改藝人資料",30,20,700,55,30,GOLD,true)
-    for row in [["本名","name",rename_name,"2 至 24 字"],["藝名","stage",rename_stage,"留空時使用本名"],["年齡","age",rename_age,"18 至 55"],["專長","specialty",rename_specialty,"職涯專長"],["簡介","bio",rename_bio,"最多 180 字"]]:
+    for row in [["本名","name",rename_name,"2 至 24 字"],["藝名","stage",rename_stage,"留空時使用本名"],["年齡","age",rename_age,"13 至 55"],["專長","specialty",rename_specialty,"職涯專長"],["簡介","bio",rename_bio,"最多 180 字"]]:
         var i=[ "name","stage","age","specialty","bio" ].find(row[1])
         txt(p,row[0],30,92+i*84,110,52,21,TEXT)
         input(p,row[2],row[3],146,92+i*84,612,55,rename_text.bind(row[1]),180 if i==4 else 24)

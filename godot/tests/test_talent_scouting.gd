@@ -19,10 +19,10 @@ func days(g,n):
         steps+=1
 func _initialize():
     var g=G.new()
-    check(g.catalog.artists.size()==147,"147 unique catalog artists")
+    check(g.catalog.artists.size()==163,"163 unique catalog artists")
     var faces={}
     for a in g.catalog.artists:faces[int(a.face)]=true
-    check(faces.size()==147 and faces.has(149),"48 new portraits")
+    check(faces.size()==163 and faces.has(165),"trainee portraits")
     check(C.stage(g,"T001")==0 and not g.sign("T001").ok,"undiscovered cannot sign")
     check(C.search(g,0,0,0).ok and not C.available(g,0) and not C.search(g,0,1).ok,"scout booking")
     check(g.restore_data(JSON.stringify(g.s)),"search save")
@@ -38,6 +38,11 @@ func _initialize():
     check(C.stage(g,id)==3 and C.assess(g,1,id).ok,"audition")
     days(g,2)
     check(C.stage(g,id)==4,"deep evaluation")
+    # Exercise professional signing independently of the campus search result.
+    # Campus searches now preferentially find minors, who use trainee contracts.
+    id="T001"
+    g.s.scouting.known[id]=4
+    g.s.scouting.deadlines[id]=g.s.day+10
     g.s.rep=100
     check(g.sign(id,2).ok and C.stage(g,id)==5,"sign")
     var a=g.person(id)
@@ -69,6 +74,6 @@ func _initialize():
     legacy.erase("scouting")
     for p in legacy.people.values():
         for key in ["grades","carry","professional_grade","professional","professional_xp","potential","hidden_skill","reputation","training_count"]:p.erase(key)
-    check(h.restore_data(JSON.stringify(legacy)) and h.s.people.size()==147 and h.person("S01").grades.size()==8,"legacy migration")
+    check(h.restore_data(JSON.stringify(legacy)) and h.s.people.size()==163 and h.person("S01").grades.size()==8,"legacy migration")
     print("TALENT SCOUTING TESTS %d / %d passed"%[total-bad,total])
     quit(1 if bad else 0)

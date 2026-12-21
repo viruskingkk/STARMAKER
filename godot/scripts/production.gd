@@ -154,7 +154,7 @@ static func enroll(g,id):
     var a=g.person(id)
     var fee=trainee_fee(g,a)
     a["former"]=a.agency
-    a.agency="星途娛樂"
+    a.agency=g.s.founder.company
     a.kind=3
     g.Scout.forget(g,id)
     a.last="練習生加入"

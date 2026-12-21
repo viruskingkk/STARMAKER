@@ -15,6 +15,9 @@ const PROJECT = [["《日落海岸》","《銀河慢車》","《薄荷煙火》"
 const THRESHOLD=Jobs.ABILITY
 const PAY=Jobs.PAY
 const MAX_PEOPLE = 24
+const MIN_AGE = 13
+const ADULT_AGE = 18
+const MAX_AGE = 55
 const Production=preload("res://scripts/production.gd")
 const Schedule=preload("res://scripts/schedule.gd")
 const Awards=preload("res://scripts/awards.gd")
@@ -138,7 +141,9 @@ func update_profile(id,real_name,stage_name,age,specialty,bio):
     if a.is_empty() or Scout.stage(self,id)==0:return fail("請先發現此藝人")
     specialty=str(specialty).strip_edges()
     bio=str(bio).strip_edges()
-    if not num(age) or age<18 or age>55:return fail("年齡需介於 18 至 55 歲")
+    if not num(age) or age<MIN_AGE or age>MAX_AGE:return fail("年齡需介於 13 至 55 歲")
+    if age<ADULT_AGE and a.kind==3 and not s.meta.trainees.has(id) and int(a.age)!=int(age):
+        return fail("已出道藝人的年齡不可改為未滿 18 歲")
     if specialty.length()<1 or specialty.length()>24 or bio.length()>180:return fail("專長需 1 至 24 字，簡介最多 180 字")
     var result=rename_artist(id,real_name,stage_name)
     if not result.ok:return result
@@ -482,16 +487,23 @@ func custom(a):
     a.stage=a.stage.strip_edges()
     if a.stage.length()>24: return fail("藝名最多 24 個字")
     if a.name.length()<2 or a.name.length()>24: return fail("請輸入 2 至 24 個字的本名")
-    if a.age<18 or a.age>55: return fail("年齡需介於 18 至 55 歲")
+    if not num(a.age) or a.age<MIN_AGE or a.age>MAX_AGE:return fail("年齡需介於 13 至 55 歲")
+    if a.id!="" and a.age<ADULT_AGE and not s.meta.trainees.has(a.id) and int(person(a.id).get("age",ADULT_AGE))!=int(a.age):
+        return fail("已出道藝人的年齡不可改為未滿 18 歲")
     if a.role==a.sub: return fail("主職與副職不能相同")
     if a.id=="":
         if own().size()>=MAX_PEOPLE: return fail("公司人數已滿")
+        if a.age<ADULT_AGE and s.meta.trainees.size()>=6:return fail("練習生名額已滿")
         if remaining(a)<0 or a.stats.any(func(n):return n>65 or n<25 or n%5!=0): return fail("配點超出範圍")
         a.id="U"+str(s.serial)
         Talent.initialize(a)
         s.serial+=1
         a.place=[1,3,3,4][a.role]
-        logit("自訂簽約",label(a)+" 加入"+s.founder.company,0)
+        if a.age<ADULT_AGE:
+            s.meta.trainees[a.id]={"sessions":0,"joined":s.day}
+            a.last="練習生加入"
+            logit("自訂練習生",label(a)+" 以培訓身分加入",0)
+        else:logit("自訂簽約",label(a)+" 加入"+s.founder.company,0)
     elif not s.people.has(a.id): return fail("找不到藝人")
     else:
         for group in s.meta.groups:
@@ -567,7 +579,7 @@ func valid3(x):
     var base=enrich(catalog.artists[0].duplicate(true))
     for field in base:
         if base[field] is float: base[field]=int(base[field])
-    var limits={"kind":3,"role":3,"hair":19,"color":6,"eyes":3,"skin":4,"outfit":7,"trait":4,"place":5,"face":149,"mood":100,"fatigue":100,"bond":100}
+    var limits={"kind":3,"role":3,"hair":19,"color":6,"eyes":3,"skin":4,"outfit":7,"trait":4,"place":5,"face":165,"mood":100,"fatigue":100,"bond":100}
     for key in x.people:
         var a=x.people[key]
         if not a is Dictionary or not typed(a,base) or key!=a.id: return false
@@ -576,7 +588,7 @@ func valid3(x):
         for k in limits:
             if not bounded(a[k],0,limits[k]):return false
         if a.name.length()>24 or a.stage.length()>24 or a.bio.length()>180 or a.agency.length()>50:return false
-        if a.region not in catalog.regions or a.price<0 or a.fans<0 or a.age<18 or a.age>55:return false
+        if a.region not in catalog.regions or a.price<0 or a.fans<0 or a.age<MIN_AGE or a.age>MAX_AGE:return false
         if key.begins_with("U") and (a.kind!=3 or int(key.substr(1))>=x.serial):return false
         for k in ["xp","stats","credits","fame","skill_xp"]:
             if a[k].size()!=(8 if k in ["stats","skill_xp"] else 4): return false

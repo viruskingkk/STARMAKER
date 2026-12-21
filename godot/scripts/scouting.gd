@@ -128,6 +128,7 @@ static func tick(g):
                     var a=g.person(candidates[i])
                     var top=int(a.grades.max())
                     var weight=g.roll(1000)/1000.0+int(a.role==agent.role)*0.7+maxi(0,top-3)*int(agent.rank)*0.12
+                    if int(job.place)==0 and int(a.age)<g.ADULT_AGE:weight+=1.2
                     if weight>best_score:best_score=weight;best=i
                 if best<0:break
                 var id=candidates.pop_at(best)

@@ -16,6 +16,7 @@ static func chance(g,a,amount,years):
     return clampi(roundi(base+(ratio-1)*34-(years-1)*3),5,98)
 static func reason(g,a):
     if a.is_empty() or a.kind not in [0,2]:return "此藝人目前無法簽約"
+    if int(a.age)<g.ADULT_AGE:return "未滿 18 歲請由練習生培訓合約加入"
     if g.Scout.stage(g,a.id)==0:return "請先派遣星探發現藝人"
     if g.own().size()>=g.MAX_PEOPLE:return "公司名額已滿"
     if g.Schedule.occupied(g,a.id):return "藝人正在工作或訓練"

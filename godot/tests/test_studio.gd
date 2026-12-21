@@ -32,7 +32,7 @@ func _initialize():
         groups[a.kind]+=1
         if a.kind==2:agencies[a.agency]=true
         tabs["%s-%d-%d"%[a.region,a.role,a.kind]]=true
-    check(faces.size()==147 and names.size()==147 and groups==[48,48,48,3],"face, identity & roster coverage")
+    check(faces.size()==163 and names.size()==163 and groups==[64,48,48,3],"face, identity & roster coverage")
     check(agencies.size()==22,"rival agencies")
     for region in g.catalog.regions:
         for role in 4:
