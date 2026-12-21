@@ -18,6 +18,7 @@ const MAX_PEOPLE = 24
 const MIN_AGE = 13
 const ADULT_AGE = 18
 const Aging=preload("res://scripts/aging.gd")
+const Seasons=preload("res://scripts/seasons.gd")
 const MAX_AGE = Aging.MAX_AGE
 const Production=preload("res://scripts/production.gd")
 const Schedule=preload("res://scripts/schedule.gd")
@@ -66,6 +67,7 @@ func enrich(p):
 func reset():
     preview_queue.clear()
     s = {"fan_stats":[],"press":[],"delegations":{},"v":8,"finance":Finance.fresh(),"archive":[],"showbiz":Showbiz.fresh(),"scouting":Scout.fresh(),"founder":{"id":"","name":"","company":"星途經紀公司","mode":""},"awards":Awards.fresh(),"clock":Schedule.fresh(),"projects":[],"biz":Business.fresh(),"meta":Production.fresh(),"day":1,"funds":1500000,"rep":0,"rooms":[1,1,1,0,0,0],"people":{},"log":[],"balance":[],"serial":1,"done":[],"deals":0,"scouts":0,"sound":true,"seed":3536}
+    s["seasons"]=Seasons.fresh()
     for src in catalog.artists:
         var a = src.duplicate(true)
         for k in a.keys():
@@ -211,6 +213,7 @@ func found_company(owner_name,company,gender,role,mode,stats,portrait):
         lead.kind=3 if own().size()<MAX_PEOPLE else 0
         s.people[lead.id]=lead
     for p in own():p.agency=company
+    for p in own():Seasons.track_member(self,p.id)
     logit("公司成立",company+" 創辦人 "+owner_name,0)
     return good("已成立 "+company)
 
@@ -418,11 +421,13 @@ func perform(id,r,t=0,partner="",contract={}):
 
 func advance_day(count=1):
     if not s.meta.pending.is_empty():return fail("請先處理隨機事件")
+    if Seasons.next_report(self)>=0:return fail("請先查看四年結算")
     var progressed=0
     for j in count:
         Fans.snapshot(self)
         s.day+=1
         progressed+=1
+        Seasons.rollover(self)
         Aging.tick(self)
         for a in own():
             var t=Schedule.training(self,a.id)
@@ -446,7 +451,7 @@ func advance_day(count=1):
         Fans.snapshot(self)
         s.balance.append(s.funds)
         if s.balance.size()>42: s.balance.pop_front()
-        if not s.meta.pending.is_empty():break
+        if not s.meta.pending.is_empty() or Seasons.next_report(self)>=0:break
     return good("進入第 %d 天%s" % [s.day,"，有新事件待處理" if not s.meta.pending.is_empty() else ""])
 
 func next_full_day():
@@ -456,19 +461,20 @@ func next_full_day():
 
 func resume_day():
     var r=good("")
-    while int(s.clock.get("advance_target",0))>int(s.clock.tick) and s.meta.pending.is_empty():
+    while int(s.clock.get("advance_target",0))>int(s.clock.tick) and s.meta.pending.is_empty() and Seasons.next_report(self)<0:
         r=advance_shift()
     if int(s.clock.get("advance_target",0))<=int(s.clock.tick):s.clock.advance_target=0
     return r
 
 func advance_shift():
+    if Seasons.next_report(self)>=0:return fail("請先查看四年結算")
     return Schedule.step(self)
 
 func advance(count=1):
     if not s.meta.pending.is_empty():return fail("請先處理隨機事件")
     var target=s.day+count
     var r=good("")
-    while s.day<target and s.meta.pending.is_empty():
+    while s.day<target and s.meta.pending.is_empty() and Seasons.next_report(self)<0:
         r=advance_shift()
     return r
 
@@ -525,6 +531,7 @@ func custom(a):
     a.job=ROLES[a.role]
     if a.id=="BOSS":s.founder.name=a.name
     s.people[a.id]=a.duplicate(true)
+    if a.kind==3:Seasons.track_member(self,a.id)
     return good("已儲存 "+label(a)+" 的藝人檔案")
 
 func store():
@@ -617,7 +624,7 @@ func valid3(x):
     if not x.founder is Dictionary or not typed(x.founder,{"id":"","name":"","company":"","mode":""}):return false
     if x.founder.company.length()>24 or x.founder.name.length()>24 or x.founder.mode not in ["","custom","preset"]:return false
     if x.founder.id!="" and (x.founder.id!="BOSS" or not x.people.has("BOSS") or x.people.BOSS.kind!=3):return false
-    return Press.valid(x.get("press"),self,x) and count>=1 and count<=MAX_PEOPLE+1 and not x.people.has("U"+str(x.serial)) and Production.valid(x.meta,self,x) and Schedule.valid(x.clock,self,x) and Awards.valid(x.awards,self,x) and Scout.valid(x.get("scouting"),self,x) and Showbiz.valid(x.get("showbiz"),self,x) and Finance.valid(x.get("finance"),self,x) and Archive.valid(x.get("archive"),self,x) and Projects.valid(x.get("projects"),self,x) and Business.valid(x.get("biz"),self,x)
+    return Press.valid(x.get("press"),self,x) and count>=1 and count<=MAX_PEOPLE+1 and not x.people.has("U"+str(x.serial)) and Production.valid(x.meta,self,x) and Schedule.valid(x.clock,self,x) and Awards.valid(x.awards,self,x) and Scout.valid(x.get("scouting"),self,x) and Showbiz.valid(x.get("showbiz"),self,x) and Finance.valid(x.get("finance"),self,x) and Archive.valid(x.get("archive"),self,x) and Projects.valid(x.get("projects"),self,x) and Business.valid(x.get("biz"),self,x) and Seasons.valid(x.get("seasons"),self,x)
 
 func restore_data(raw):
     if not raw is String or raw.length()>5000000: return false
@@ -679,6 +686,9 @@ func restore_data(raw):
     if x.get("v",0)==8 and not x.has("finance"):x["finance"]=Finance.recover(x.get("log",[]),int(x.get("day",1)))
     if x.get("v",0)==8 and not x.has("archive"):x["archive"]=Archive.recover(x.get("people",{}))
     if x.get("v",0)==8 and not x.has("showbiz"):x["showbiz"]=Showbiz.fresh()
+    if x.get("v",0)==8 and not x.has("seasons"):
+        if not x.get("people") is Dictionary or not bounded(x.get("day"),1,1000000) or not x.get("meta") is Dictionary or not x.meta.get("metrics") is Dictionary:return false
+        x["seasons"]=Seasons.recover(x)
     if x.get("v",0)==8 and x.get("showbiz") is Dictionary and not x.showbiz.has("notices"):x.showbiz["notices"]=[]
     if x.get("v",0)==8 and x.get("clock") is Dictionary and not x.clock.has("training"):
         x.clock["training"]=[]
@@ -734,6 +744,7 @@ func migrate(x):
         s=old
         return false
     s.day=int(x.day)
+    s["seasons"]=Seasons.recover(s)
     for a in s.people.values():a.next_birthday=Aging.first_birthday(a.id,s.day)
     s.clock=Schedule.fresh(s.day)
     s.meta.metrics["days"]=maxi(0,s.day-1)

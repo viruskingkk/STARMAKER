@@ -1,10 +1,10 @@
 # 星途製作人 STARMAKER
 
-Godot 4.8 經紀公司經營遊戲，版本 0.8.18。
+Godot 4.8 經紀公司經營遊戲，版本 0.8.19。
 
 ## Windows 與 macOS
 
-[下載桌面版](https://github.com/viruskingkk/STARMAKER/releases/tag/v0.8.18-desktop)
+[下載桌面版](https://github.com/viruskingkk/STARMAKER/releases/tag/v0.8.19-desktop)
 
 Windows 提供 x64 版，macOS 提供 Intel 與 Apple Silicon 通用版。解壓縮後執行。macOS 版本未經 Apple 公證。
 
@@ -16,7 +16,6 @@ Windows 提供 x64 版，macOS 提供 Intel 與 Apple Silicon 通用版。解壓
 
 ## 本版更新
 
-- 培訓與通告頁新增上一位、下一位藝人切換，支援循環瀏覽。
-- 自主製作每完成一個階段會自動顯示品質與進度，並可直接前往企劃安排下一階段或發表。
-- 同時完成的階段會依序提示。尚未確認的提示可隨存檔保留。
-
+- 完成任務會自動領獎並移除，之後每 360 天更新一批年度任務。
+- 每四年結算公司財務與藝人各領域的作品、獎項及未來展望。結算後可繼續經營，並從企劃中心重看歷屆回顧。
+- 舊存檔會保留現有進度，首次回顧可能僅包含已保存的紀錄。

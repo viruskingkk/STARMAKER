@@ -96,6 +96,7 @@ static func ceremony(g,r):
     for id in best.members:
         if g.person(id).get("kind",-1)==3:ours=true
     if ours:
+        g.Seasons.record_award(g,best.members)
         g.s.rep+=8
         g.logit("獲獎",SERIES[r.series][0]+" · "+SERIES[r.series][3][r.category][0]+" · "+best.artist,0)
         for id in best.members:

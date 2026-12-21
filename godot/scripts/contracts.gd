@@ -40,6 +40,7 @@ static func submit(g,id,amount,years,renew=false,accepted=false):
         a["former"]=a.agency
         a.agency=g.s.founder.company
         a.kind=3
+        g.Seasons.track_member(g,id)
         g.Scout.forget(g,id)
         g.s.scouting.deadlines.erase(id)
     var end=int(g.s.day)+years*YEAR

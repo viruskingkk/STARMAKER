@@ -166,6 +166,9 @@ var fin_page=0
 var archive_page=0
 var exp_tab=0
 var exp_page=0
+var report_index=0
+var report_person=-1
+var report_pending=-1
 var exp_group=-1
 var group_edit=false
 var press_index=0
@@ -518,11 +521,17 @@ func goto(i):
 func redraw_later():
     call_deferred("render")
 func render():
+    if flow=="" and Model.Seasons.collect(model)>0:save_now()
     if not S.meta.pending.is_empty():overlay="event"
     elif flow=="" and overlay!="replay" and not model.preview_queue.is_empty():
         var next=model.preview_queue.pop_front()
         open_replay(next,true)
         return
+    if flow=="" and overlay=="" and Model.Seasons.next_report(model)>=0:
+        report_pending=Model.Seasons.next_report(model)
+        report_index=report_pending
+        report_person=-1
+        overlay="season_report"
     if flow=="" and overlay in ["","profile","archive","delegate","job_detail","looks","scout","bank"]:
         var notice=Projects.next_notice(model)
         if not notice.is_empty():
@@ -596,6 +605,7 @@ func render():
     if overlay=="breakthrough":breakthrough_dialog()
     if overlay=="merch_notice":merch_notice_dialog()
     if overlay=="merch_delete":merch_delete_dialog()
+    if overlay=="season_report":season_report_dialog()
 
 func header():
     box(ui,0,0,1600,96,Color("211a37"),0)
@@ -945,21 +955,16 @@ func home():
         btn(p,"現場" if st.type=="work" else ("練習" if st.type=="training" else ("休息中" if st.type=="rest" else ("製作中" if st.type=="production" else "安排"))),278,11,84,43,action,Color("554268"),GOLD,18)
     btn(pane,"✦  四大將與創辦人",23,364,361,47,show_lineup,Q,GOLD,19)
     box(pane,23,421,361,1,LINE,0)
-    var tasks=[
-        ["完成一次演出",owned.any(func(a):return a.credits.max()>0),"為藝人接下第一份通告。",3],
-        ["邀請業界藝人",S.deals>0,"到市場挑一位搭檔共同演出。",1],
-        ["打造自有攝影棚",S.rooms[3]>0 or S.rooms[4]>0,"投資影視或節目棚，提升通告收入。",4],
-        ["完成一次挖角",S.scouts>0,"與他社藝人合作兩次，或等待約滿。",1],
-        ["累積 20 萬粉絲",model.total_fans()>=200000,"接下大型通告或簽下一位明星。",3]]
-    var completed=tasks.filter(func(d):return d[1]).size()
-    var curr=tasks.filter(func(d):return not d[1])
-    txt(pane,"製作人任務",24,432,240,33,18,MUTED,true)
-    txt(pane,"%d / 5"%completed,282,432,96,34,18,GOLD,true,RIGHT)
-    bar(pane,24,469,355,completed/5.0,GOLD,6)
-    var task=curr[0] if curr else ["本季目標全部達成",true,"繼續培訓藝人，挑戰各領域的最高評價。",2]
-    txt(pane,task[0]+"   ›",24,483,362,39,23,GOLD,true)
+    var tasks=Model.Seasons.annual_tasks(model)
+    txt(pane,"年度任務",24,432,240,33,18,MUTED,true)
+    txt(pane,"第 %d 年"%int(S.seasons.year),282,432,96,34,18,GOLD,true,RIGHT)
+    var completed=S.meta.claims.size() if int(S.seasons.year)==1 else S.seasons.claims.size()
+    var total=Model.Production.TASKS.size() if int(S.seasons.year)==1 else completed+tasks.size()
+    bar(pane,24,469,355,float(completed)/maxi(1,total),GOLD,6)
+    var task=tasks[0] if not tasks.is_empty() else ["本年任務已完成","","本年度獎勵已全部領取。"]
+    txt(pane,task[1]+"   ›",24,483,362,39,23,GOLD,true)
     txt(pane,task[2],25,524,360,36,17,TEXT)
-    btn(pane,"",12,480,383,82,task_go.bind(task),Color.TRANSPARENT)
+    btn(pane,"",12,480,383,82,go_task_board,Color.TRANSPARENT)
     box(pane,23,572,361,1,LINE,0)
     txt(pane,"公司快訊",24,580,200,38,18,ROSE,true)
     if S.log.size()>0:txt(pane,S.log[0].text,24,617,357,65,17,TEXT,false,LEFT,true)
@@ -983,6 +988,13 @@ func task_go(task):
                 break
         goto(3)
     else:goto(task[3])
+
+func go_task_board():
+    page=7
+    exp_tab=0
+    exp_page=0
+    overlay=""
+    render()
 
 func open_room(i):
     room_focus=i
@@ -1746,7 +1758,7 @@ func modal():
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
             txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.18     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"STARMAKER    /    0.8.19     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
@@ -1972,15 +1984,94 @@ func exp_tab_set(i):
     exp_trainee_page=0
     render()
 
+func open_season_report():
+    if S.seasons.reports.is_empty():
+        toast("第 1 次四年結算將於第 %d 天開啟" % (Model.Seasons.CYCLE+1))
+        return
+    report_pending=-1
+    report_index=S.seasons.reports.size()-1
+    report_person=-1
+    overlay="season_report"
+    render()
+
+func report_index_set(i):
+    report_index=i
+    report_person=-1
+    render()
+
+func report_turn(d):
+    var count=S.seasons.reports[report_index].people.size()
+    report_person=clampi(report_person+d,-1,count-1)
+    render()
+
+func season_report_dialog():
+    if S.seasons.reports.is_empty():return
+    report_index=clampi(report_index,0,S.seasons.reports.size()-1)
+    var r=S.seasons.reports[report_index]
+    var dim=box(ui,0,0,1600,900,Color("070412df"),0)
+    dim.mouse_filter=Control.MOUSE_FILTER_STOP
+    var p=box(dim,220,74,1160,752,P,27,LINE)
+    txt(p,"四年星途回顧",35,20,680,58,34,GOLD,true)
+    txt(p,"第 %d 至 %d 天  ·  第 %d 屆" % [r.start,r.end,int((int(r.start)-1)/Model.Seasons.CYCLE)+1],35,76,710,38,21,MINT)
+    if report_pending<0:
+        var names=[]
+        for item in S.seasons.reports:names.append("第 %d 屆" % (int((int(item.start)-1)/Model.Seasons.CYCLE)+1))
+        select_field(p,names,report_index,861,28,263,49,report_index_set)
+    box(p,35,125,1090,1,LINE,0)
+    if report_person<0:
+        txt(p,"公司篇  ·  下一個四年的起點",35,143,1070,47,27,TEXT,true)
+        txt(p,r.story,35,196,1070,92,23,TEXT,false,LEFT,true)
+        var labels=["期間收入","期間支出","淨收益","公司聲望"]
+        var values=[cash(r.income),cash(r.expense),cash(r.net),str(int(r.rep))]
+        for i in 4:
+            var q=box(p,35+i*275,307,263,105,Q,15)
+            txt(q,labels[i],15,8,231,32,18,MUTED)
+            txt(q,values[i],15,40,231,53,24,GOLD,true)
+        txt(p,"旗下藝人  ·  %d 位" % r.people.size(),35,433,1050,42,23,MINT,true)
+        var preview=[]
+        for person in r.people.slice(0,8):preview.append(str(person.name)+" · "+Model.Seasons.ROLES[int(person.role)])
+        txt(p,"、".join(PackedStringArray(preview)) if not preview.is_empty() else "本期尚無旗下藝人紀錄。",35,480,1070,94,21,TEXT,false,LEFT,true)
+        if r.partial:txt(p,"舊存檔僅能回顧已保留的紀錄。",35,575,1050,32,17,MUTED)
+    elif report_person<r.people.size():
+        var a=r.people[report_person]
+        var person=model.person(a.id)
+        if not person.is_empty():image_at(p,portrait(person),35,151,232,232)
+        txt(p,a.name+"  ·  "+Model.Seasons.ROLES[int(a.role)],290,148,826,49,28,GOLD,true)
+        txt(p,a.achievement,290,203,826,75,22,TEXT,false,LEFT,true)
+        txt(p,"作品 %d  ·  平均 %d 分  ·  獎項 %d 座" % [a.works,a.average,a.wins],290,279,826,43,21,MINT,true)
+        txt(p,"代表作  "+(str(a.best) if a.best!="" else "尚無"),290,329,826,46,20,TEXT)
+        var parts=[]
+        for i in 4:parts.append(Model.Seasons.ROLES[i]+" "+str(int(a.roles[i])))
+        txt(p,"  ·  ".join(PackedStringArray(parts)),35,410,1080,43,21,MUTED)
+        txt(p,"未來展望",35,477,1070,40,23,GOLD,true)
+        txt(p,a.future,35,522,1070,67,22,TEXT,false,LEFT,true)
+    box(p,35,621,1090,1,LINE,0)
+    btn(p,"‹ 上一頁",35,645,228,66,report_turn.bind(-1) if report_person>=0 else Callable(),Q,MUTED,21)
+    txt(p,"公司篇" if report_person<0 else "藝人 %d / %d" % [report_person+1,r.people.size()],277,649,255,56,19,MUTED,true,CENTER)
+    if report_person+1<r.people.size():
+        btn(p,"下一位 ›",545,645,230,66,report_turn.bind(1),GOLD,INK,21)
+    btn(p,"繼續經營" if report_pending>=0 else "返回",791,645,333,66,report_close,GOLD,INK,21)
+
+func report_close():
+    if report_pending>=0 and report_pending<S.seasons.reports.size():
+        S.seasons.reports[report_pending].seen=true
+    report_pending=-1
+    overlay=""
+    model.resume_day()
+    render()
+    save_now()
+
 func exp_tasks():
-    var tasks=Prod.TASKS
-    var maxpage=ceili(tasks.size()/8.0)
+    var tasks=Model.Seasons.annual_tasks(model)
+    var maxpage=maxi(1,ceili(tasks.size()/8.0))
     exp_page=clampi(exp_page,0,maxpage-1)
-    txt(ui,"新手任務與三階段目標   ·   已領取 %d / %d"%[S.meta.claims.size(),tasks.size()],31,227,940,39,20,MINT,true)
+    txt(ui,"第 %d 年任務   ·   完成後自動領獎並移除，每 360 天更新"%int(S.seasons.year),31,227,940,39,20,MINT,true)
+    btn(ui,"四年回顧",1300,226,268,42,open_season_report,Q,GOLD,19)
+    if tasks.is_empty():txt(ui,"本年度任務獎勵已全部領取。下一年將開放新任務。",35,298,1200,70,24,GOLD,true)
     for j in mini(8,tasks.size()-exp_page*8):
         var t=tasks[exp_page*8+j]
-        var st=Prod.task_state(model,t)
-        var val=Prod.metric(model,t[3])
+        var st=Model.Seasons.state(model,t)
+        var val=Model.Seasons.progress(model,t)
         var x=28+(j%2)*778
         var y=271+(j/2)*121
         var p=box(ui,x,y,765,111,P,17,LINE)
@@ -1998,7 +2089,7 @@ func exp_page_set(n):
     render()
 
 func exp_claim(id):
-    finish(Prod.claim(model,id))
+    finish(Model.Seasons.claim(model,id))
 
 func go_press(person_id=""):
     page=7
@@ -2580,7 +2671,7 @@ func finish_current_job():
     var j=Schedule.by_id(model,watch_id)
     if j.is_empty():return
     var end=int(j.end)
-    while S.clock.tick<end and S.meta.pending.is_empty() and Business.next_notice(model).is_empty():
+    while S.clock.tick<end and S.meta.pending.is_empty() and Model.Seasons.next_report(model)<0 and Business.next_notice(model).is_empty():
         model.advance_shift()
     auto_watch=false
     render()
@@ -2624,7 +2715,7 @@ func award_fast_forward():
     var due=Awards.deadline(award_index,S.day)
     if S.day>=due+5:due+=Awards.PERIOD
     var target=due+5
-    while S.day<target and S.meta.pending.is_empty() and Showbiz.next_notice(model).is_empty() and Business.next_notice(model).is_empty():
+    while S.day<target and S.meta.pending.is_empty() and Model.Seasons.next_report(model)<0 and Showbiz.next_notice(model).is_empty() and Business.next_notice(model).is_empty():
         model.advance()
     render()
     save_now()

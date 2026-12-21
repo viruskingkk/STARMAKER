@@ -10,6 +10,7 @@ static func compact(id,r):
     return row
 static func record(g,id,r):
     var row=compact(id,r)
+    g.Seasons.record_work(g,id,row)
     if not g.person(id).is_empty() and g.person(id).kind!=3:row["external"]=true
     g.s.archive.push_front(row)
     if not g.person(id).is_empty() and g.person(id).kind==3:

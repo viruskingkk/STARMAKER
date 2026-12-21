@@ -156,6 +156,7 @@ static func enroll(g,id):
     a["former"]=a.agency
     a.agency=g.s.founder.company
     a.kind=3
+    g.Seasons.track_member(g,id)
     g.Scout.forget(g,id)
     a.last="練習生加入"
     g.s.meta.trainees[id]={"sessions":0,"joined":g.s.day}
