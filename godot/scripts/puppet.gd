@@ -71,8 +71,11 @@ func _draw():
     var step=sin(t*10)*int(walk)
     var sway=step*1.7+beat*(3 if live else 0)
     var b=-abs(step)*3.6+beat*(2.3 if live else 1.1)
-    var v=size.x/120.0
-    draw_set_transform(Vector2(60,0)*v,0,Vector2(v*flip,v))
+    var age=int(a.get("age",20))
+    var growth=0.92 if age<16 else (0.96 if age<18 else 1.0)
+    var v=size.x/120.0*growth
+    var floor_offset=size.x/120.0*(1.0-growth)*153.0
+    draw_set_transform(Vector2(60*size.x/120.0,floor_offset),0,Vector2(v*flip,v))
     egg(0,153,34,6,Color("210f364d"))
     if hover: egg(0,152,35,5,Color("ffe89699"))
     # Legs, socks, ankle boots
@@ -84,7 +87,7 @@ func _draw():
         egg(xf+1,yf+1,9,6,ink)
         egg(xf+1,yf,7,4,Color("533853"))
         line(xf-3,yf-3,xf+2,yf-3,accent,1.8)
-    draw_set_transform(Vector2(60+sway*.5,b)*v,0,Vector2(v*flip,v))
+    draw_set_transform(Vector2(60*size.x/120.0+sway*.5*v,floor_offset+b*v),0,Vector2(v*flip,v))
     if hair in [2,3,4,5,6,8,10,11]:
         var length=124 if hair in [3,5,8,10] else (111 if hair in [4,6,11] else 102)
         for side in [-1,1]:

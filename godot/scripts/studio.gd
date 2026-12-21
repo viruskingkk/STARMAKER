@@ -17,7 +17,8 @@ const PAY=Jobs.PAY
 const MAX_PEOPLE = 24
 const MIN_AGE = 13
 const ADULT_AGE = 18
-const MAX_AGE = 55
+const Aging=preload("res://scripts/aging.gd")
+const MAX_AGE = Aging.MAX_AGE
 const Production=preload("res://scripts/production.gd")
 const Schedule=preload("res://scripts/schedule.gd")
 const Awards=preload("res://scripts/awards.gd")
@@ -43,6 +44,7 @@ func _init():
     reset()
 
 func enrich(p):
+    p["next_birthday"]=Aging.first_birthday(p.id,s.day)
     p["sub"] = -1
     p["xp"] = [0,0,0,0]
     p["skill_xp"] = [0, 0, 0, 0, 0, 0, 0, 0]
@@ -141,12 +143,13 @@ func update_profile(id,real_name,stage_name,age,specialty,bio):
     if a.is_empty() or Scout.stage(self,id)==0:return fail("請先發現此藝人")
     specialty=str(specialty).strip_edges()
     bio=str(bio).strip_edges()
-    if not num(age) or age<MIN_AGE or age>MAX_AGE:return fail("年齡需介於 13 至 55 歲")
+    if not num(age) or age<MIN_AGE or age>MAX_AGE:return fail("年齡需介於 13 至 90 歲")
     if age<ADULT_AGE and a.kind==3 and not s.meta.trainees.has(id) and int(a.age)!=int(age):
         return fail("已出道藝人的年齡不可改為未滿 18 歲")
     if specialty.length()<1 or specialty.length()>24 or bio.length()>180:return fail("專長需 1 至 24 字，簡介最多 180 字")
     var result=rename_artist(id,real_name,stage_name)
     if not result.ok:return result
+    if int(a.age)!=int(age):a.next_birthday=int(s.day)+Aging.YEAR
     a.age=int(age)
     a.specialty=specialty
     a.bio=bio
@@ -191,7 +194,7 @@ func found_company(owner_name,company,gender,role,mode,stats,portrait):
     a.name=owner_name
     a.gender=gender
     a.role=role
-    a.face=portrait if portrait>=0 and portrait<150 else 99+gender
+    a.face=portrait if portrait>=0 and portrait<166 else 99+gender
     a.hair=3 if gender==0 else 0
     a.color=0
     a.stats=stats.duplicate()
@@ -420,6 +423,7 @@ func advance_day(count=1):
         Fans.snapshot(self)
         s.day+=1
         progressed+=1
+        Aging.tick(self)
         for a in own():
             var t=Schedule.training(self,a.id)
             if t.get("rest",false):continue
@@ -477,7 +481,9 @@ func book_group(index):
 func new_draft():
     var a=person("T001").duplicate(true)
     a.merge({"name":"","stage":"","age":20,"role":0,"sub":-1,"kind":3,"gender":0,"agency":"星途娛樂","region":"台灣","face":0,"trait":0,"hair":3,"color":1,"skin":0,"eyes":0,"outfit":0,"stats":[25,25,25,25,25,25,25,25],"title":"初次試鏡","specialty":"自創藝人","bio":"由製作人親自發掘，期待第一個代表作。","price":0,"expiry":0,"fans":0,"id":""},true)
-    return enrich(a)
+    a=enrich(a)
+    a.next_birthday=int(s.day)+Aging.YEAR
+    return a
 
 func remaining(a):
     return 18-int((a.stats.reduce(func(x,y):return x+y,0)-200)/5.0)
@@ -487,7 +493,7 @@ func custom(a):
     a.stage=a.stage.strip_edges()
     if a.stage.length()>24: return fail("藝名最多 24 個字")
     if a.name.length()<2 or a.name.length()>24: return fail("請輸入 2 至 24 個字的本名")
-    if not num(a.age) or a.age<MIN_AGE or a.age>MAX_AGE:return fail("年齡需介於 13 至 55 歲")
+    if not num(a.age) or a.age<MIN_AGE or a.age>MAX_AGE:return fail("年齡需介於 13 至 90 歲")
     if a.id!="" and a.age<ADULT_AGE and not s.meta.trainees.has(a.id) and int(person(a.id).get("age",ADULT_AGE))!=int(a.age):
         return fail("已出道藝人的年齡不可改為未滿 18 歲")
     if a.role==a.sub: return fail("主職與副職不能相同")
@@ -495,7 +501,10 @@ func custom(a):
         if own().size()>=MAX_PEOPLE: return fail("公司人數已滿")
         if a.age<ADULT_AGE and s.meta.trainees.size()>=6:return fail("練習生名額已滿")
         if remaining(a)<0 or a.stats.any(func(n):return n>65 or n<25 or n%5!=0): return fail("配點超出範圍")
+        if a.age<ADULT_AGE and (a.face<150 or a.face>=166):
+            a.face=151 if a.gender==1 else 150
         a.id="U"+str(s.serial)
+        a.next_birthday=int(s.day)+Aging.YEAR
         Talent.initialize(a)
         s.serial+=1
         a.place=[1,3,3,4][a.role]
@@ -509,6 +518,7 @@ func custom(a):
         for group in s.meta.groups:
             if group.members.has(a.id) and a.role!=0 and a.sub!=0:return fail("團員須保留歌手主職或副職")
         var current=person(a.id)
+        if int(current.age)!=int(a.age):current.next_birthday=int(s.day)+Aging.YEAR
         for k in ["name","stage","gender","age","role","sub","region","trait","hair","skin","color","eyes","outfit","face"]:
             current[k]=a[k]
         a=current
@@ -589,6 +599,7 @@ func valid3(x):
             if not bounded(a[k],0,limits[k]):return false
         if a.name.length()>24 or a.stage.length()>24 or a.bio.length()>180 or a.agency.length()>50:return false
         if a.region not in catalog.regions or a.price<0 or a.fans<0 or a.age<MIN_AGE or a.age>MAX_AGE:return false
+        if not bounded(a.next_birthday,int(x.day)+1,int(x.day)+Aging.YEAR):return false
         if key.begins_with("U") and (a.kind!=3 or int(key.substr(1))>=x.serial):return false
         for k in ["xp","stats","credits","fame","skill_xp"]:
             if a[k].size()!=(8 if k in ["stats","skill_xp"] else 4): return false
@@ -681,7 +692,10 @@ func restore_data(raw):
         for src in catalog.artists:
             if str(src.id).begins_with("N") and not x.people.has(src.id):
                 x.people[src.id]=enrich(src.duplicate(true))
+                x.people[src.id].next_birthday=Aging.first_birthday(src.id,int(x.get("day",1)))
         for a in x.people.values():
+            if a is Dictionary and not a.has("next_birthday"):
+                a["next_birthday"]=Aging.first_birthday(a.get("id",""),int(x.get("day",1)))
             # Early v0.8 saves could contain seven entries for eight abilities.
             if a is Dictionary:
                 for field in ["skill_xp","carry"]:
@@ -719,6 +733,7 @@ func migrate(x):
         s=old
         return false
     s.day=int(x.day)
+    for a in s.people.values():a.next_birthday=Aging.first_birthday(a.id,s.day)
     s.clock=Schedule.fresh(s.day)
     s.meta.metrics["days"]=maxi(0,s.day-1)
     s.funds=int(x.funds)

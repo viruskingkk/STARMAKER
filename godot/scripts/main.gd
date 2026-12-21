@@ -28,6 +28,11 @@ const HOME_BG=preload("res://art/headquarters.png")
 const EMBLEM=preload("res://art/icon.svg")
 const LOGO=preload("res://art/starmaker_logo.png")
 const TRAINEE_FACES=preload("res://art/trainee_faces.webp")
+const AGE_ART=[TRAINEE_FACES,preload("res://art/age_teen.webp"),preload("res://art/age_young.webp"),preload("res://art/age_mature.webp"),preload("res://art/age_trainee_senior.webp")]
+const SENIOR_ART=[preload("res://art/age_senior0.webp"),preload("res://art/age_senior1.webp"),preload("res://art/age_senior2.webp"),preload("res://art/age_senior3.webp"),preload("res://art/age_senior4.webp"),preload("res://art/age_senior5.webp")]
+const MATURE_ART=[preload("res://art/age_mature0.webp"),preload("res://art/age_mature1.webp"),preload("res://art/age_mature2.webp"),preload("res://art/age_mature3.webp"),preload("res://art/age_mature4.webp"),preload("res://art/age_mature5.webp")]
+const SPECIAL_SENIOR=preload("res://art/age_special.webp")
+const SPECIAL_MATURE=preload("res://art/age_special_mature.webp")
 const EXTRA_FACES=[preload("res://art/faces4.png"),preload("res://art/faces5.png")]
 const FACES=[preload("res://art/faces0.png"),preload("res://art/faces1.png"),preload("res://art/faces2.png"),preload("res://art/faces3.png")]
 const TV_ART=preload("res://art/banner2.png")
@@ -431,6 +436,34 @@ func face(id):
     a.filter_clip=true
     return a
 
+func portrait(person):
+    var id=int(person.face)
+    var age=int(person.get("age",20))
+    if id>=150 and id<166:
+        var tile=AtlasTexture.new()
+        tile.atlas=AGE_ART[Model.Aging.stage(age)]
+        var k=id-150
+        tile.region=Rect2((k%4)*256+3,(k/4)*256+3,250,250)
+        tile.filter_clip=true
+        return tile
+    if age>=23 and id>=96 and id<=101:
+        var tile=AtlasTexture.new()
+        var k=id-96
+        tile.atlas=SPECIAL_SENIOR if age>=30 else SPECIAL_MATURE
+        tile.region=Rect2((k%3)*256+3,(k/3)*256+3,250,250)
+        tile.filter_clip=true
+        return tile
+    if age>=23 and ((id>=0 and id<96) or (id>=102 and id<150)):
+        var k=id if id<96 else id-102
+        var sheet=int(k/24)+(0 if id<96 else 4)
+        var tile=AtlasTexture.new()
+        tile.atlas=SENIOR_ART[sheet] if age>=30 else MATURE_ART[sheet]
+        k%=24
+        tile.region=Rect2((k%6)*256+3,(k/6)*256+3,250,250)
+        tile.filter_clip=true
+        return tile
+    return face(id)
+
 func doll(p,a,x,y,w,anim="idle",action=Callable(),caption="",walk=0.0):
     var c=Puppet.new()
     c.a=a
@@ -662,7 +695,7 @@ func founder_screen():
     var p=box(ui,25,35,1550,827,Color("251d3af5"),25,LINE)
     txt(p,"創辦人形象設定",28,15,690,65,35,GOLD,true)
     txt(p,"自創角色每項起始 40，總配點 320。預設角色擁有較高的主職能力。",28,78,1450,46,21,MUTED)
-    poster(p,{"face":founder_form.portrait},30,137,333,500)
+    poster(p,{"face":founder_form.portrait,"age":27},30,137,333,500)
     txt(p,founder_form.name,33,643,370,48,29,TEXT,true,CENTER)
     btn(p,"女",31,700,113,52,founder_gender.bind(0),GOLD if founder_form.gender==0 else Q,INK if founder_form.gender==0 else TEXT)
     btn(p,"男",151,700,113,52,founder_gender.bind(1),GOLD if founder_form.gender==1 else Q,INK if founder_form.gender==1 else TEXT)
@@ -774,8 +807,11 @@ func close_lineup():
 func poster(p,a,x,y,w,h):
     var frame=box(p,x,y,w,h,Color("302642"),15,GOLD)
     frame.clip_contents=true
-    var pic=image_at(frame,face(a.face),0,0,w,h)
+    var pic=image_at(frame,portrait(a),0,0,w,h)
     pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    if a.face>=96 and a.face<=101:
+        if int(a.get("age",20))<30:pic.texture=face(a.face)
+        else:pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
     if a.face>=99 and a.face<=101:
         var logo_w=w*.45
         image_at(frame,LOGO,w-logo_w-9,10,logo_w,logo_w*91.0/195.0)
@@ -797,7 +833,7 @@ func lineup_screen():
     for i in ids.size():
         var b=model.person(ids[i])
         var thumb=box(ui,531,137+i*126,101,117,Color("332a4c"),11,GOLD if i==banner_index else LINE)
-        var im=image_at(thumb,face(b.face),5,5,91,107)
+        var im=image_at(thumb,portrait(b),5,5,91,107)
         im.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         btn(thumb,"",0,0,101,117,banner_pick.bind(i),Color.TRANSPARENT)
     var p=box(ui,670,137,875,637,Color("261e3bef"),23,LINE)
@@ -1155,9 +1191,9 @@ func profile():
     if a.face>=99 and a.face<=101:
         poster(card,a,3,4,443,591)
     elif a.face>=96 and a.face<=101:
-        image_at(card,face(a.face),3,4,443,591)
+        image_at(card,portrait(a),3,4,443,591)
     else:
-        image_at(card,face(a.face),10,10,429,429)
+        image_at(card,portrait(a),10,10,429,429)
         txt(card,a.name,24,449,401,49,30,TEXT,true,CENTER)
         txt(card,a.agency+"   /   "+a.region,22,505,405,37,20,MUTED,false,CENTER)
         chip(card,a.job+"    ·    "+a.specialty,32,551,385,col,Q,18,36)
@@ -1168,7 +1204,8 @@ func profile():
     var sub_text="   /   副職 "+Model.ROLES[int(a.sub)] if a.get("sub",-1)>=0 else ""
     var agency_text=a.agency if a.get("former","") in ["","自由身"] else "轉自 "+str(a.former)
     txt(bio,("本名 "+a.name+"  ·  " if a.stage!="" else "")+agency_text+"  ·  "+a.specialty+sub_text,25,121,508,35,19,MUTED)
-    txt(bio,"Lv.%d %s  ·  口碑 %d  ·  敬業度 %d (%s)"%[Talent.level(a)+1,Talent.TITLES[Talent.level(a)],a.reputation,a.professional,Talent.GRADES[a.professional_grade]],25,164,506,75,18,MINT,false,LEFT,true)
+    txt(bio,"Lv.%d %s  ·  口碑 %d  ·  敬業度 %d (%s)"%[Talent.level(a)+1,Talent.TITLES[Talent.level(a)],a.reputation,a.professional,Talent.GRADES[a.professional_grade]],25,158,506,48,18,MINT,false,LEFT,true)
+    txt(bio,Model.Aging.label(a.age)+"  ·  距生日 "+str(int(a.next_birthday)-int(S.day))+" 天",25,207,506,34,17,MUTED)
     box(bio,24,251,506,1,LINE,0)
     txt(bio,("試鏡作品" if a.kind==0 else "代表作品")+"     《"+a.title+"》",24,262,510,45,20,GOLD,true)
     txt(bio,"粉絲   "+number(a.fans)+"    /    累積收入   "+cash(a.earned),25,313,505,38,18,MUTED)
@@ -1562,8 +1599,8 @@ func creator():
     section("編輯檔案" if editing else "自訂藝人","正式形象照與公司內的 Q 版造型可分開選擇。")
     var p=box(ui,27,174,413,607,P,20,LINE)
     txt(p,"形象照",20,12,203,45,22,TEXT,true)
-    if draft.face<96 or draft.face>=102:image_at(p,face(draft.face),39,64,334,334)
-    else:image_at(p,face(draft.face),81,64,251,334)
+    if draft.face<96 or draft.face>=102:image_at(p,portrait(draft),39,64,334,334)
+    else:image_at(p,portrait(draft),81,64,251,334)
     doll(p,draft,159,398,94)
     btn(p,"切換形象照",22,537,367,50,open_looks,Q,GOLD,20)
     p=box(ui,456,174,566,607,P,20,LINE)
@@ -1583,7 +1620,7 @@ func creator():
         txt(p,d[0],x,y,61,52,18,MUTED)
         if d[2].is_empty():
             if i==3:
-                var age=input(p,str(draft.age),"13–55",x+59,y,196,52,set_text.bind("age"))
+                var age=input(p,str(draft.age),"13–90",x+59,y,196,52,set_text.bind("age"))
                 age.max_length=2
             else:input(p,draft[d[1]],"2–24 個字" if i==0 else "可留空",x+59,y,196,52,set_text.bind(d[1]))
         else:
@@ -1631,14 +1668,16 @@ func commit_draft():
     else:toast(r.msg)
 func open_looks():
     overlay="looks"
-    target_index=6 if draft.face>=150 else (int(draft.face/24) if draft.face<96 else (4+int((draft.face-102)/24) if draft.face>=102 else 0))
+    target_index=6 if draft.face>=150 or int(draft.age)<18 else (int(draft.face/24) if draft.face<96 else (4+int((draft.face-102)/24) if draft.face>=102 else 0))
     render()
 func looks():
     section("挑選形象照","點選造型後會同步建議的 Q 版髮型與配色，可再自由調整。")
     for i in 7:
+        if int(draft.age)<18 and i!=6:continue
         btn(ui,(Model.ROLES+["新增頭像 I","新增頭像 II","練習生頭像"])[i],30,177+i*48,232,43,look_page.bind(i),GOLD if target_index==i else Q,INK if target_index==i else TEXT)
-    btn(ui,"專屬女創辦人",30,500,232,60,choose_look.bind(99),Q,GOLD)
-    btn(ui,"專屬男創辦人",30,572,232,60,choose_look.bind(100),Q,GOLD)
+    if int(draft.age)>=18:
+        btn(ui,"專屬女創辦人",30,500,232,60,choose_look.bind(99),Q,GOLD)
+        btn(ui,"專屬男創辦人",30,572,232,60,choose_look.bind(100),Q,GOLD)
     btn(ui,"‹  返回創角",30,688,232,62,back,Q,TEXT,21)
     for j in (16 if target_index==6 else 24):
         var x=414+j%6*156
@@ -1648,6 +1687,7 @@ func looks():
         image_at(ui,face(id),x,y,142,142)
         btn(ui,"",x,y,142,142,choose_look.bind(id),Color.TRANSPARENT)
 func look_page(n):
+    if int(draft.age)<18 and n!=6:return
     target_index=n
     render()
 func choose_look(id):
@@ -1700,7 +1740,7 @@ func modal():
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
             txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.16     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"STARMAKER    /    0.8.17     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
@@ -2271,7 +2311,7 @@ func exp_trainees():
     exp_trainee_page=clampi(exp_trainee_page,0,options.size()-1)
     var a=options[exp_trainee_page]
     var p=box(ui,28,239,472,546,P,20,LINE)
-    image_at(p,face(a.face),20,20,432,420 if a.face<96 else 440)
+    image_at(p,portrait(a),20,20,432,420 if a.face<96 else 440)
     txt(p,model.label(a)+"   ·   "+a.job,20,461,432,57,24,GOLD,true,CENTER)
     p=box(ui,518,239,1054,546,P,20,LINE)
     var names=options.map(func(v):return ("練習生 · " if trainees.has(v.id) else "新人 · ")+v.name+" / "+v.job)
@@ -2747,7 +2787,7 @@ func scout_profile(a):
     txt(ui,"星探情報  /  "+Scout.STAGES[level],258,115,700,44,22,MUTED)
     btn(ui,"修改藝人資料",1330,114,239,48,open_rename,Q,VIOLET,19)
     var p=box(ui,28,179,449,600,P,20,LINE)
-    image_at(p,face(a.face),10,10,429,429)
+    image_at(p,portrait(a),10,10,429,429)
     txt(p,model.label(a),20,448,409,53,29,TEXT,true,CENTER)
     txt(p,a.region+"  ·  "+a.job,20,505,409,41,20,MINT,false,CENTER)
     var q=box(ui,496,179,557,600,P,20,LINE)
@@ -2853,7 +2893,7 @@ func talent_bank():
 
 func bank_card(a,x,y):
     var p=box(ui,x,y,374,157,P,17,LINE)
-    image_at(p,face(a.face),10,10,86,86)
+    image_at(p,portrait(a),10,10,86,86)
     txt(p,model.label(a),105,8,257,38,22,TEXT,true)
     txt(p,a.region+" · "+a.job,105,47,257,30,17,MINT)
     txt(p,Scout.STAGES[Scout.stage(model,a.id)],105,78,257,25,16,MUTED)
@@ -2898,7 +2938,7 @@ func rename_dialog():
     dim.mouse_filter=Control.MOUSE_FILTER_STOP
     var p=box(dim,405,104,790,692,P,24,LINE)
     txt(p,"修改藝人資料",30,20,700,55,30,GOLD,true)
-    for row in [["本名","name",rename_name,"2 至 24 字"],["藝名","stage",rename_stage,"留空時使用本名"],["年齡","age",rename_age,"13 至 55"],["專長","specialty",rename_specialty,"職涯專長"],["簡介","bio",rename_bio,"最多 180 字"]]:
+    for row in [["本名","name",rename_name,"2 至 24 字"],["藝名","stage",rename_stage,"留空時使用本名"],["年齡","age",rename_age,"13 至 90"],["專長","specialty",rename_specialty,"職涯專長"],["簡介","bio",rename_bio,"最多 180 字"]]:
         var i=[ "name","stage","age","specialty","bio" ].find(row[1])
         txt(p,row[0],30,92+i*84,110,52,21,TEXT)
         input(p,row[2],row[3],146,92+i*84,612,55,rename_text.bind(row[1]),180 if i==4 else 24)
