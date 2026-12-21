@@ -18,6 +18,7 @@ const WorkCategories=preload("res://scripts/work_categories.gd")
 const FanChart=preload("res://scripts/fan_chart.gd")
 const MusicCatalog=preload("res://scripts/music_catalog.gd")
 const CeremonyFX=preload("res://scripts/ceremony_fx.gd")
+const MerchPreview=preload("res://scripts/merch_preview.gd")
 const STAGES=[preload("res://art/ceremony_0.png"),preload("res://art/ceremony_1.png"),preload("res://art/ceremony_2.png"),preload("res://art/ceremony_3.png"),preload("res://art/ceremony_4.png"),preload("res://art/ceremony_5.png"),preload("res://art/ceremony_6.png"),preload("res://art/ceremony_7.png"),preload("res://art/ceremony_8.png"),preload("res://art/ceremony_9.png"),preload("res://art/ceremony_10.png"),preload("res://art/ceremony_11.png")]
 const VENUE_ART=[preload("res://art/venue0.png"),preload("res://art/venue1.png"),preload("res://art/venue2.png"),preload("res://art/venue3.png")]
 const Puppet=preload("res://scripts/puppet.gd")
@@ -181,6 +182,7 @@ var biz_qty=0
 var biz_price="250"
 var biz_target=0
 var biz_listing=0
+var merch_delete_id=0
 var biz_new_group=false
 var biz_people=[]
 var biz_hosts=[]
@@ -541,6 +543,8 @@ func render():
                 press_prompt_index=i
                 overlay="press_prompt"
                 break
+    if flow=="" and overlay=="" and not Business.next_notice(model).is_empty():
+        overlay="merch_notice"
     if is_instance_valid(ui):
         remove_child(ui)
         ui.queue_free()
@@ -590,6 +594,8 @@ func render():
     if overlay=="job_detail":job_details()
     if overlay=="rename":rename_dialog()
     if overlay=="breakthrough":breakthrough_dialog()
+    if overlay=="merch_notice":merch_notice_dialog()
+    if overlay=="merch_delete":merch_delete_dialog()
 
 func header():
     box(ui,0,0,1600,96,Color("211a37"),0)
@@ -1740,7 +1746,7 @@ func modal():
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
             txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.17     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"STARMAKER    /    0.8.18     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
@@ -2574,7 +2580,7 @@ func finish_current_job():
     var j=Schedule.by_id(model,watch_id)
     if j.is_empty():return
     var end=int(j.end)
-    while S.clock.tick<end and S.meta.pending.is_empty():
+    while S.clock.tick<end and S.meta.pending.is_empty() and Business.next_notice(model).is_empty():
         model.advance_shift()
     auto_watch=false
     render()
@@ -2618,7 +2624,7 @@ func award_fast_forward():
     var due=Awards.deadline(award_index,S.day)
     if S.day>=due+5:due+=Awards.PERIOD
     var target=due+5
-    while S.day<target and S.meta.pending.is_empty() and Showbiz.next_notice(model).is_empty():
+    while S.day<target and S.meta.pending.is_empty() and Showbiz.next_notice(model).is_empty() and Business.next_notice(model).is_empty():
         model.advance()
     render()
     save_now()
@@ -3570,10 +3576,63 @@ func biz_reprice():
     finish(Business.price(model,S.biz.merch[biz_listing].id,price))
 func biz_stop():
     if not S.biz.merch.is_empty():finish(Business.stop(model,S.biz.merch[biz_listing].id))
-func merch_image(parent,goods,x,y,side):
+func merch_image(parent,goods,x,y,side,ids=[]):
     var tex=load("res://art/merch/goods_%d.webp"%clampi(goods,0,Business.GOODS.size()-1))
-    var img=image_at(parent,tex,x,y,side,side)
-    img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    var faces=[]
+    for id in ids:
+        var a=model.person(id)
+        if not a.is_empty():faces.append(portrait(a))
+    var preview=MerchPreview.new()
+    preview.setup(goods,faces,tex)
+    return put(parent,preview,x,y,side,side)
+func merch_delete_request():
+    if S.biz.merch.is_empty():return
+    merch_delete_id=int(S.biz.merch[biz_listing].id)
+    overlay="merch_delete"
+    render()
+func merch_delete_confirm():
+    var r=Business.remove(model,merch_delete_id)
+    merch_delete_id=0
+    biz_listing=0
+    overlay=""
+    finish(r)
+func merch_delete_cancel():
+    merch_delete_id=0
+    overlay=""
+    render()
+func merch_delete_dialog():
+    var dim=box(ui,0,0,1600,900,Color("070412cd"),0)
+    dim.mouse_filter=Control.MOUSE_FILTER_STOP
+    var p=box(dim,415,240,770,420,P,26,LINE)
+    txt(p,"刪除周邊販售紀錄",34,25,700,60,31,GOLD,true)
+    txt(p,"商品將下架，剩餘庫存不退費。既有收入、分潤與財務流水會保留。",34,110,700,110,23,TEXT,false,LEFT,true)
+    btn(p,"返回",34,315,329,65,merch_delete_cancel,Q,TEXT,22)
+    btn(p,"確定刪除",394,315,338,65,merch_delete_confirm,GOLD,INK,22)
+func merch_notice_dialog():
+    var n=Business.next_notice(model)
+    if n.is_empty():return
+    var dim=box(ui,0,0,1600,900,Color("070412cd"),0)
+    dim.mouse_filter=Control.MOUSE_FILTER_STOP
+    var p=box(dim,415,150,770,598,P,26,LINE)
+    merch_image(p,int(n.goods),501,28,231,n.members)
+    txt(p,"周邊已售完",34,25,455,60,31,GOLD,true)
+    txt(p,Business.GOODS[int(n.goods)]+" · #"+str(int(n.id)),34,94,452,53,25,TEXT,true)
+    txt(p,"第 %d 天 · 共售出 %d 件"%[n.day,n.sold],34,154,452,46,21,MINT)
+    txt(p,"已自動停止販售，可至周邊販售查看紀錄或重新製作上架。",34,250,698,115,23,TEXT,false,LEFT,true)
+    btn(p,"知道了",34,481,329,71,merch_notice_ack.bind(false),Q,TEXT,22)
+    btn(p,"查看周邊",394,481,338,71,merch_notice_ack.bind(true),GOLD,INK,22)
+func merch_notice_ack(open_page):
+    var n=Business.next_notice(model)
+    if not n.is_empty() and open_page:
+        for i in S.biz.merch.size():
+            if int(S.biz.merch[i].id)==int(n.id):biz_listing=i;break
+        page=7
+        exp_tab=6
+        biz_tab=1
+    Business.acknowledge(model)
+    overlay=""
+    render()
+    save_now()
 
 func business_center():
     for i in 3:
@@ -3629,7 +3688,8 @@ func business_center():
             if not biz_people.is_empty():select_field(left,biz_people.map(func(id):return model.label(model.person(id))),biz_person,23,178,474,49,biz_person_set)
         select_field(left,["100 件","300 件","1,000 件"],biz_qty,23,239,229,49,biz_qty_set)
         input(left,biz_price,"售價 20–2000",265,239,232,49,biz_price_text,4)
-        merch_image(left,biz_goods,520,64,213)
+        var preview_ids=groups[biz_group].members if biz_new_group and not groups.is_empty() else ([biz_people[biz_person]] if not biz_new_group and not biz_people.is_empty() else [])
+        merch_image(left,biz_goods,520,64,213,preview_ids)
         txt(left,Business.GOODS[biz_goods],520,284,213,38,19,GOLD,true,CENTER)
         txt(left,"每件成本 "+cash(Business.UNIT_COST[biz_goods]),23,306,474,49,19,MINT)
         txt(left,"建議售價 "+cash(Business.PRICES[biz_goods]),23,354,474,40,18,MUTED)
@@ -3642,14 +3702,15 @@ func business_center():
             var labels=S.biz.merch.map(func(m):return "#%d %s · %s"%[m.id,Business.GOODS[int(m.goods)],model.label(model.person(m.members[0]))])
             select_field(right,labels,biz_listing,24,65,474,50,biz_listing_set)
             var m=S.biz.merch[biz_listing]
-            merch_image(right,int(m.goods),520,12,220)
+            merch_image(right,int(m.goods),520,12,220,m.members)
             txt(right,"庫存 %d · 已售 %d"%[m.stock,m.sold],24,131,474,45,20,TEXT,true)
             txt(right,"收入 "+cash(m.revenue),24,178,474,43,20,MINT,true)
-            txt(right,"狀態 · "+("販售中" if m.active else "已停止"),24,225,474,40,19,MINT)
+            txt(right,"狀態 · "+("已售完" if m.stock==0 else "販售中" if m.active else "已停止"),24,225,474,40,19,MINT)
             input(right,listing_price,"新售價",24,280,335,50,listing_price_text,4)
             btn(right,"更新售價",372,280,367,50,biz_reprice,Q,GOLD,20)
-            btn(right,"停止販售",24,346,715,54,biz_stop,Q,ROSE,20)
-        txt(right,"銷售收入扣除 20% 藝人分潤。停止販售後保留庫存紀錄。",24,414,717,59,18,MUTED,false,LEFT,true)
+            btn(right,"停止販售",24,346,350,54,biz_stop if m.active else Callable(),Q,ROSE,20)
+            btn(right,"刪除販售紀錄",389,346,350,54,merch_delete_request,Q,ROSE,20)
+        txt(right,"銷售收入扣除 20% 藝人分潤。刪除紀錄會保留財務流水。",24,414,717,59,18,MUTED,false,LEFT,true)
     else:
         txt(left,"最近活動",24,15,700,50,26,GOLD,true)
         if S.biz.history.is_empty():txt(left,"完成活動後會顯示成果。",24,80,700,60,21,MUTED)

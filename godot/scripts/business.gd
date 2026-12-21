@@ -10,7 +10,7 @@ const UNIT_COST=[140,45,110,25,180,55]
 const PRICES=[250,90,200,60,320,110]
 const FOCUS=["歌唱","舞蹈","舞台默契"]
 const CHEM=["vocal","dance","team"]
-static func fresh():return {"merch":[],"history":[],"serial":1}
+static func fresh():return {"merch":[],"history":[],"serial":1,"notices":[]}
 static func chemistry(group):
     if not group.has("chem"):
         group["chem"]={"vocal":int(group.cohesion),"dance":int(group.cohesion),"team":int(group.cohesion)}
@@ -129,6 +129,18 @@ static func stop(g,id):
             m.active=false
             return g.good("已停止販售，剩餘庫存保留")
     return g.fail("找不到商品")
+static func remove(g,id):
+    for i in g.s.biz.merch.size():
+        var m=g.s.biz.merch[i]
+        if int(m.id)!=int(id):continue
+        g.s.biz.merch.remove_at(i)
+        g.s.biz.notices=g.s.biz.notices.filter(func(n):return int(n.id)!=int(id))
+        return g.good("已刪除周邊販售紀錄，財務流水保留")
+    return g.fail("找不到商品")
+static func next_notice(g):
+    return g.s.biz.notices[0] if not g.s.biz.notices.is_empty() else {}
+static func acknowledge(g):
+    if not g.s.biz.notices.is_empty():g.s.biz.notices.pop_front()
 static func day(g):
     for m in g.s.biz.merch:
         if not m.active or m.stock<=0:continue
@@ -140,7 +152,9 @@ static func day(g):
         m.stock-=sold
         m.sold+=sold
         m.revenue+=revenue
-        if m.stock==0:m.active=false
+        if m.stock==0:
+            m.active=false
+            g.s.biz.notices.append({"id":int(m.id),"goods":int(m.goods),"day":int(g.s.day),"members":m.members.duplicate(),"sold":int(m.sold)})
         g.logit("周邊銷售",GOODS[m.goods]+" · "+str(sold)+" 件",revenue)
         var royalty=roundi(revenue*0.2)
         g.logit("周邊分潤",GOODS[m.goods],-royalty)
@@ -148,6 +162,16 @@ static func day(g):
 static func valid(b,g,x):
     if not b is Dictionary or not b.get("merch") is Array or not b.get("history") is Array or not g.bounded(b.get("serial"),1,100000000):return false
     if b.merch.size()>50 or b.history.size()>100:return false
+    if not b.get("notices") is Array or b.notices.size()>50:return false
+    var notified={}
+    for n in b.notices:
+        if not n is Dictionary or not g.bounded(n.get("id"),1,int(b.serial)-1) or notified.has(n.id):return false
+        if not g.bounded(n.get("goods"),0,GOODS.size()-1) or not g.bounded(n.get("day"),1,int(x.day)) or not g.bounded(n.get("sold"),1,100000000000):return false
+        if not n.get("members") is Array or n.members.is_empty() or n.members.size()>10:return false
+        for id in n.members:
+            if not x.people.has(id):return false
+        if not b.merch.any(func(m):return m is Dictionary and int(m.get("id",0))==int(n.id) and int(m.get("stock",-1))==0):return false
+        notified[n.id]=true
     for m in b.merch:
         if not m is Dictionary or not g.bounded(m.get("id"),1,int(b.serial)-1) or not g.bounded(m.get("goods"),0,GOODS.size()-1):return false
         if not m.get("members") is Array or m.members.is_empty() or m.members.size()>10:return false
