@@ -33,7 +33,7 @@ loader="""<script>
    const name = parsed.pathname.split('/').pop();
    if (!manifest[name] || parsed.origin !== location.origin) return original(url, opts);
    const chunks = await Promise.all(manifest[name].map(async part => {
-     const response = await original(new URL('assets/'+part.file+'?v=0.8.20', document.baseURI));
+     const response = await original(new URL('assets/'+part.file+'?v=0.8.21', document.baseURI));
      if (!response.ok) throw Error('載入遊戲資料失敗：'+part.file);
      const bytes = await response.arrayBuffer();
      if (bytes.byteLength !== part.bytes) throw Error('遊戲資料不完整：'+part.file);
@@ -45,7 +45,7 @@ loader="""<script>
 })();
 </script>""".replace('MANIFEST',json.dumps(sizes,separators=(',',':')))
 html=(src/'index.html').read_text(encoding='utf-8').replace('<html lang="en">','<html lang="zh-Hant">')
-html=html.replace('<title>星途製作人 STARMAKER</title>','<title>星途製作人 STARMAKER v0.8.20</title>')
+html=html.replace('<title>星途製作人 STARMAKER</title>','<title>星途製作人 STARMAKER v0.8.21</title>')
 html=html.replace('<head>','<head>\n'+loader,1)
 (dst/'index.html').write_text(html,encoding='utf-8')
 (dst/'.nojekyll').touch()

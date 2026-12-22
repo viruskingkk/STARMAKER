@@ -28,14 +28,14 @@ func _initialize():
     check(not A.eligible(A.SERIES[1],A.SERIES[1][3][0],w),"film exclusion")
     w.score=100
     step(g,30)
-    check(g.s.day==15 and g.s.awards.rounds.size()==3,"nomination date")
+    check(g.s.day==15 and g.s.awards.rounds.size()==A.SERIES[0][3].size(),"nomination date")
     var found=false
     for n in g.s.awards.rounds[0].nominees:
         if n.key==w.key:found=true
     check(found,"high score nominated")
     check(g.restore_data(JSON.stringify(g.s)),"save nominees")
     step(g,9)
-    check(g.s.day==18 and g.s.awards.honors.size()==3,"ceremony date")
+    check(g.s.day==18 and g.s.awards.honors.size()==A.SERIES[0][3].size(),"ceremony date")
     check(g.s.awards.honors[0].winner.has("artist"),"winner recorded")
     var forced={"series":0,"category":0,"due":12,"nominees":[{"key":"own","artist":"語晴","title":"作品","score":100,"members":["S01"]},{"key":"other","artist":"對手","title":"作品","score":40,"members":["T001"]}],"winner":""}
     var rep=g.s.rep

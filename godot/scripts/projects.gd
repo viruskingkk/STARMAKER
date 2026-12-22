@@ -138,6 +138,120 @@ const TITLES=[
   "星光大集合"
  ]
 ]
+const EXTRA_TITLES=[
+ [
+  "凌晨四點的便利貼",
+  "把晚風放進口袋",
+  "雨停在你的耳機",
+  "月台不說再見",
+  "雲朵借我一晚",
+  "地鐵終點的海",
+  "我把日落設成鈴聲",
+  "橘色訊號燈",
+  "星期八的約定",
+  "沒有回音的夏夜",
+  "失眠電台請回答",
+  "星星也會請假",
+  "紙飛機飛過副歌",
+  "我們的零點零一秒",
+  "雪落在唱片上",
+  "月亮忘了下班",
+  "倒帶到晴天",
+  "一杯拿鐵的距離",
+  "向日葵的節拍",
+  "把名字寫進風裡"
+ ],
+ [
+  "零點聲光計畫",
+  "海岸線合唱室",
+  "霓虹與白噪音",
+  "平行月台",
+  "夏末聲音標本",
+  "日常的另一面",
+  "銀河留聲機",
+  "午後不插電",
+  "沿途有歌",
+  "季風音樂誌",
+  "城市夜行曲",
+  "回聲交換日記",
+  "跨海聲線",
+  "星際咖啡館",
+  "曙光練習曲",
+  "一百次日出",
+  "柔光錄音室",
+  "雨季合聲",
+  "在路上的節拍",
+  "明天的聲音"
+ ],
+ [
+  "導演說這幕要下雪",
+  "我的室友是土地公",
+  "全村只有我沒劇本",
+  "偵探忘了帶眼鏡",
+  "末班車載走月亮",
+  "鬼屋的押金退嗎",
+  "超能力需要充電",
+  "明星誤闖里民大會",
+  "海邊的無名信箱",
+  "今天不適合當反派",
+  "廚師與時間旅人",
+  "消失的第三位房客",
+  "宇宙快遞送錯門",
+  "影帝正在排隊買飯",
+  "凌晨兩點的洗衣店",
+  "全城停電的那一晚",
+  "月光下的修鞋師",
+  "外星人想考駕照",
+  "再見以前先喝茶",
+  "失物招領星球"
+ ],
+ [
+  "這間旅店不收鬼",
+  "重來一次我還要加班",
+  "我們家的樓上有海",
+  "偵探今天放假",
+  "穿越到會議室",
+  "隔壁的貓是董事長",
+  "我的室友來自明天",
+  "餐桌上的第七個人",
+  "時間管理員失業中",
+  "夏天還沒寫完",
+  "在雨季等你的信",
+  "社區守護隊出動",
+  "房間裡有第二扇門",
+  "班長又把世界救了",
+  "海風經過的巷子",
+  "總裁只想當廚師",
+  "魔法師的通勤日記",
+  "咖啡店開在昨天",
+  "我們在結局前見面",
+  "第十集終於開拍"
+ ],
+ [
+  "明星今天不准說謊",
+  "誰把提詞卡藏起來",
+  "來賓都比主持人會聊",
+  "一分鐘開一家店",
+  "今天換我問問題",
+  "舞台後台研究所",
+  "答錯可以再來嗎",
+  "全明星廚房失控",
+  "主持人請坐好",
+  "這個獎要頒給誰",
+  "城市尋寶不迷路",
+  "我們交換一天工作",
+  "收工前的最後一題",
+  "每週一封觀眾來信",
+  "明星的冷知識大賽",
+  "現場沒有讀稿機",
+  "今晚讓觀眾來主持",
+  "幕後工作大集合",
+  "全球星光聊天室",
+  "開麥之前先喝水"
+ ]
+]
+static func titles(type):
+    return TITLES[type]+EXTRA_TITLES[type]
 # [label, skill, base shifts, prerequisite indices, owner required]
 const STAGES=[
  [["作詞",6,2,[],false],["作曲",6,3,[],false],["錄歌",0,3,[0,1],true]],
@@ -154,8 +268,17 @@ static func stages(type):
         out.append(ALBUM_FINISH.duplicate())
         return out
     return STAGES[type].duplicate(true)
-static func ready(p,i):
+static func project_stages(p):
     var defs=stages(int(p.type))
+    if int(p.get("schema",1))>=2 and int(p.type) in [2,3]:
+        defs.insert(2,["配角拍攝",2,4,[0,1],false])
+        defs[3][3]=[0,1,2]
+        defs[4][3]=[3]
+    return defs
+static func supporting(p,i):
+    return int(p.get("schema",1))>=2 and int(p.type) in [2,3] and i==2
+static func ready(p,i):
+    var defs=project_stages(p)
     if i<0 or i>=defs.size() or p.steps[i].state!="open":return false
     for dep in defs[i][3]:
         if p.steps[dep].state!="done":return false
@@ -181,7 +304,7 @@ static func busy(g,id):
     return false
 static func activity(g,id):
     for p in g.s.projects:
-        var defs=stages(int(p.type))
+        var defs=project_stages(p)
         for i in p.steps.size():
             var t=p.steps[i]
             if t.state=="running" and (t.who==id or id in t.get("members",[])):
@@ -192,19 +315,21 @@ static func find(g,id):
         if p.id==id:return p
     return {}
 static func create(g,owner,type,title):
-    if type<0 or type>=TYPES.size() or not TITLES[type].has(title):return g.fail("作品名稱無效")
+    if type<0 or type>=TYPES.size() or not titles(type).has(title):return g.fail("作品名稱無效")
     var a=g.person(owner)
     if a.is_empty() or a.kind!=3 or g.s.meta.trainees.has(owner):return g.fail("請選擇已出道的旗下藝人")
     if a.role!=ROLES[type] and a.sub!=ROLES[type]:return g.fail("需具備對應主職或副職")
-    if g.s.projects.size()>=100:return g.fail("製作企劃已達上限")
+    if g.s.projects.size()>=300:return g.fail("製作企劃已達上限")
     for p in g.s.projects:
         if p.status=="draft" and (p.owner==owner or owner in p.get("members",[])):return g.fail("此藝人已有製作中的企劃")
         if p.title==title and p.type==type:return g.fail("此作品名稱已使用，請選擇其他名稱")
     var steps=[]
-    for d in stages(type):steps.append({"state":"open","who":"","end":0,"quality":0})
+    var project={"id":0,"owner":owner,"type":type,"title":title,"status":"draft","steps":steps,"attempts":0,"day":g.s.day,"schema":2}
+    for d in project_stages(project):steps.append({"state":"open","who":"","end":0,"quality":0})
     var id=int(g.s.clock.serial)
     g.s.clock.serial+=1
-    g.s.projects.append({"id":id,"owner":owner,"type":type,"title":title,"status":"draft","steps":steps,"attempts":0,"day":g.s.day})
+    project.id=id
+    g.s.projects.append(project)
     g.logit("立項","《"+title+"》",0)
     return {"ok":true,"msg":"已建立製作企劃","id":id}
 static func create_group(g,index,type,title):
@@ -226,7 +351,8 @@ static func create_group(g,index,type,title):
 static func assign(g,id,i,helper=""):
     var p=find(g,id)
     if p.is_empty() or p.status!="draft" or not ready(p,i):return g.fail("前置階段尚未完成")
-    var d=stages(int(p.type))[i]
+    var d=project_stages(p)[i]
+    if supporting(p,i) and helper=="":return g.fail("請選擇另一位藝人擔任配角")
     var members=p.get("members",[])
     var group_recording=not members.is_empty() and int(d[1])==0
     if d[4] and helper!="":return g.fail("此階段需由主藝人執行")
@@ -235,6 +361,7 @@ static func assign(g,id,i,helper=""):
     var who=p.owner if helper=="" else helper
     var a=g.person(who)
     if a.is_empty() or (a.kind!=3 and g.Scout.stage(g,who)==0):return g.fail("合作藝人尚未發掘")
+    if supporting(p,i) and not (a.role in [1,2] or a.sub in [1,2]):return g.fail("配角需具備電影或電視劇演員職涯")
     if g.Schedule.occupied(g,who) or g.Showbiz.conflict(g,who,int(g.s.clock.tick),int(g.s.clock.tick)+int(d[2])*2):return g.fail("藝人已有排程")
     if a.kind==3 and g.reason(a,"train")!="":return g.fail(g.reason(a,"train"))
     if who==p.owner and helper!="":return g.fail("請選擇自己創作")
@@ -259,7 +386,7 @@ static func assign(g,id,i,helper=""):
 static func tick(g):
     for p in g.s.projects:
         if p.status!="draft":continue
-        var defs=stages(int(p.type))
+        var defs=project_stages(p)
         for i in p.steps.size():
             var t=p.steps[i]
             if t.state!="running" or int(t.end)>int(g.s.clock.tick):continue
@@ -363,22 +490,24 @@ static func publish(g,id):
         g.Awards.record_group(g,p.id,p.group,members,r)
     else:
         g.Awards.record(g,{"id":p.id,"members":[a.id],"partner":"","group":"","role":role,"tier":0},r)
+    g.Awards.record_crafts(g,p,r)
     g.Press.offer(g,0,p.title,members)
     g.Production.mark(g,"jobs")
     g.logit("作品發表",g.label(a)+" · 《"+p.title+"》",pay)
     return {"ok":true,"msg":"《"+p.title+"》發表成功 · 評價 "+str(quality)}
 static func valid(rows,g,x):
-    if not rows is Array or rows.size()>100:return false
+    if not rows is Array or rows.size()>300:return false
     var ids={}
     for p in rows:
         if not p is Dictionary or not g.bounded(p.get("id"),1,int(x.clock.serial)-1) or ids.has(p.id):return false
         ids[p.id]=true
         if not x.people.has(p.get("owner")) or not g.bounded(p.get("type"),0,4) or p.get("status") not in ["draft","released"]:return false
-        if not p.get("title") is String or not TITLES[int(p.type)].has(p.title) or not g.bounded(p.get("attempts"),0,10000):return false
+        if not p.get("title") is String or not titles(int(p.type)).has(p.title) or not g.bounded(p.get("attempts"),0,10000):return false
         p.id=int(p.id)
         p.type=int(p.type)
         p.attempts=int(p.attempts)
-        if not p.get("steps") is Array or p.steps.size()!=stages(int(p.type)).size():return false
+        if p.has("schema") and not g.bounded(p.schema,2,2):return false
+        if not p.get("steps") is Array or p.steps.size()!=project_stages(p).size():return false
         if p.has("group"):
             if not p.group is String or not p.get("members") is Array or p.members.size()<2 or p.members.size()>10 or int(p.type)>1:return false
             if not p.members.has(p.owner):return false

@@ -14,9 +14,9 @@ func _initialize():
         check(M.index_for("《"+M.NAMES[i]+"》")==i and M.stream(i)!=null,"track "+str(i))
     for t in 5:
         var seen={}
-        for genre in 4:
-            for title in C.titles(t,g.Projects.TITLES[t],genre):seen[title]=true
-        check(seen.size()==g.Projects.TITLES[t].size(),"category coverage "+str(t))
+        for genre in C.GENRES[t].size():
+            for title in C.titles(t,g.Projects.titles(t),genre):seen[title]=true
+        check(seen.size()==g.Projects.titles(t).size(),"category coverage "+str(t))
     var initial=g.total_fans()
     g.person("S01").fans+=500
     g.logit("測試","粉絲同步",0)
