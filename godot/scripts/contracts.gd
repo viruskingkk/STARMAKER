@@ -63,6 +63,7 @@ static func tick(g):
             if not group.members.has(id):continue
             group.members.erase(id)
             if group.members.size()<2:g.s.meta.groups.remove_at(i)
+        g.Week.forget(g,id)
         g.s.delegations.erase(id)
         a.kind=0
         a.agency="自由身"

@@ -14,8 +14,9 @@ static func stop(g,id):
     if not g.s.delegations.has(id):return g.fail("沒有進行中的委託")
     g.s.delegations.erase(id)
     return g.good("已停止後續委託，當前排程保留")
-static func run(g):
+static func run(g,skip={}):
     for id in g.s.delegations.keys():
+        if skip.has(id):continue
         var d=g.s.delegations[id]
         var a=g.person(id)
         if a.is_empty() or a.kind!=3 or int(g.s.day)>=int(d.until) or int(d.remaining)<=0 or a.stats[int(d.skill)]>=g.Talent.cap(a,int(d.skill)):

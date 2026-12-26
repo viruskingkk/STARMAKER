@@ -148,6 +148,7 @@ static func accept(g,id):
     var lo=maxi(int(g.s.clock.tick),start(o))
     var hi=start(o)+3
     if lo>=hi:return g.fail("典禮已結束")
+    if g.Week.conflict(g,o.person,lo,hi):return g.fail("與週計畫重疊")
     if g.Press.overlaps(g,o.person,lo,hi):return g.fail("典禮與發布會檔期衝突")
     if conflict(g,o.person,lo,hi):return g.fail("同時段已有典禮")
     for j in g.s.clock.active:

@@ -43,6 +43,7 @@ static func job_block(g,a,role,tier):
     if why!="":return why
     var tick=int(g.s.clock.tick)
     if g.Showbiz.conflict(g,a.id,tick,tick+g.Schedule.duration(role,tier)):return "典禮撞期"
+    if g.Week.conflict(g,a.id,tick,tick+g.Schedule.duration(role,tier)):return "與週計畫重疊"
     if g.s.funds<g.Jobs.signing(tier):return "資金不足"
     return ""
 

@@ -616,6 +616,12 @@ func render():
     if overlay=="digest":digest_dialog()
     if overlay=="menu":menu_dialog()
     if overlay=="batch":batch_dialog()
+    if overlay=="week":week_dialog()
+    if overlay=="slot":slot_dialog()
+    if overlay=="fast":fast_dialog()
+    if overlay=="pins":pins_dialog()
+    if overlay=="agent":agent_dialog()
+    if overlay=="suggest":suggest_dialog()
 
 func header():
     box(ui,0,0,1600,96,Color("211a37"),0)
@@ -632,6 +638,7 @@ func header():
         txt(ui,d[0],d[4]+65,13,d[5]-70,25,16,MUTED)
         txt(ui,d[1],d[4]+65,37,d[5]-69,39,(18 if S.day>99 else 21) if d[2]==13 else 24,TEXT if S.funds>=0 or d[2]!=12 else ROSE,true)
     if overlay=="" and page!=6:
+        btn(ui,"",306,10,223,73,open_week,Color.TRANSPARENT).tooltip_text="查看未來七天"
         btn(ui,"",529,10,264,73,navigate.bind(5),Color.TRANSPARENT).tooltip_text="查看收支報表"
         btn(ui,"",793,10,209,73,navigate.bind("t8"),Color.TRANSPARENT).tooltip_text="查看粉絲數據"
         btn(ui,"",1002,10,150,73,navigate.bind("titles"),Color.TRANSPARENT).tooltip_text="查看成就稱號"
@@ -891,8 +898,10 @@ func desk():
     var art=image_at(hero,HOME_BG,0,0,476,123)
     art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
     box(hero,0,0,476,123,Color("17112bba"),0)
-    txt(hero,S.founder.company,22,13,432,48,26,GOLD,true)
-    txt(hero,"第 %d 年   ·   %d 人待安排   ·   %d 組外出"%[S.seasons.year,free.size(),S.clock.active.size()],23,61,432,42,18,TEXT)
+    for i in 4:
+        var label=["七日行事曆","重複昨日","專屬助理","自動推進  ›"][i]
+        if i==0 and not S.week.missed.is_empty():label+="  !"
+        btn(hero,label,13+(i%2)*229,9+(i/2)*55,218,49,[open_week,open_repeat,open_staff,open_fast][i],P,[GOLD,TEXT,VIOLET,MINT][i],20)
     var items=Planner.priorities(model)
     var count=maxi(1,ceili(items.size()/3.0))
     priority_page=clampi(priority_page,0,count-1)
@@ -918,11 +927,26 @@ func desk():
         txt(row,item[1],15,43,380,32,17,GOLD if item[2]=="publish" else MINT)
         txt(row,"›",391,13,38,55,27,GOLD,true,CENTER)
         btn(row,"",0,0,440,84,desk_action.bind(item),Color.TRANSPARENT)
-    box(p,22,485,434,1,LINE,0)
+    var pins=pin_catalog()
+    txt(p,"常用功能",22,478,208,38,18,MUTED,true)
+    btn(p,"自訂",353,479,105,35,open_pins,Q,VIOLET,17)
     for i in 4:
-        btn(p,["工作現場","歌唱團體","周邊販售","收支報表"][i],19+(i%2)*226,506+(i/2)*69,214,57,navigate.bind([8,"t1","goods",5][i]),Q,[MINT,VIOLET,ROSE,GOLD][i],19,[3,2,10,12][i])
+        var item=pins[S.week.shortcuts[i]]
+        btn(p,item[0],19+(i%2)*226,522+(i/2)*62,214,53,navigate.bind(item[1]),Q,[MINT,VIOLET,ROSE,GOLD][i],19)
+    
+var repeating=false
+func open_repeat():
+    batch_skip=[]
+    repeating=true
+    batch_preview=Week.repeatable(model)
+    if batch_preview.is_empty():
+        toast("昨天沒有可沿用的個人訓練、休息或單日通告，或藝人已另有安排")
+        return
+    overlay="batch"
+    render()
 
 func open_batch():
+    repeating=false
     batch_skip=[]
     batch_preview=Planner.batch(model)
     if batch_preview.is_empty():
@@ -932,14 +956,14 @@ func open_batch():
     render()
 
 func batch_confirm():
-    var r=Planner.apply(model,batch_preview,batch_skip)
+    var r=Week.repeat_today(model,batch_preview,batch_skip) if repeating else Planner.apply(model,batch_preview,batch_skip)
     overlay=""
     finish(r)
 
 func update_batch_summary(summary,confirm):
     var chosen=batch_preview.filter(func(row):return row.id not in batch_skip)
-    var cost=Planner.cost(chosen)
-    summary.text="已選 %d / %d 人   ·   合計 %s   ·   點選姓名可保留空檔"%[chosen.size(),batch_preview.size(),cash(cost)]
+    var cost=Week.fees(chosen)
+    summary.text="已選 %d / %d 人   ·   訓練費 %s   ·   點選姓名可保留空檔"%[chosen.size(),batch_preview.size(),cash(cost)]
     confirm.disabled=chosen.is_empty() or (cost>0 and cost>S.funds)
     confirm.text="至少選擇一人" if chosen.is_empty() else ("訓練預算不足" if confirm.disabled else "確認安排")
 
@@ -952,8 +976,8 @@ func toggle_batch_artist(id,cell,summary,confirm):
 
 func batch_dialog():
     var p=desk_modal(1060,696)
-    txt(p,"確認今日排程",33,16,710,58,30,GOLD,true)
-    txt(p,"優先練主職能力，疲勞達 65 或主項已滿時休息。已有行程、委託或負責企劃的藝人會保留原安排。",34,79,986,71,19,MUTED,false,LEFT,true)
+    txt(p,"重複昨日安排" if repeating else "確認今日排程",33,16,710,58,30,GOLD,true)
+    txt(p,"沿用個人訓練與休息。單日通告會改簽同類新作品，簽約金另計。已有行程、委託及企劃的藝人會略過。" if repeating else "優先練主職能力，疲勞達 65 或主項已滿時休息。已有行程、委託或負責企劃的藝人會保留原安排。",34,79,986,71,19,MUTED,false,LEFT,true)
     var list=ScrollContainer.new()
     list.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
     put(p,list,31,158,999,382)
@@ -967,7 +991,7 @@ func batch_dialog():
         var row=batch_preview[i]
         var line=box(body,(i%2)*490,(i/2)*65,480,57,Q,12)
         txt(line,model.label(model.person(row.id)),16,0,198,57,19,TEXT,true)
-        txt(line,"休息" if row.skill<0 else Model.SKILLS[row.skill]+"訓練  $6,000",217,0,173,57,18,MINT,true,RIGHT)
+        txt(line,Week.title(model,row.skill)+("  $6,000" if row.skill in range(8) else ""),217,0,173,57,18,MINT,true,RIGHT)
         var cell=txt(line,"加入" if row.id in batch_skip else "略過",394,0,85,57,17,GOLD,true,CENTER)
         line.modulate.a=0.64 if row.id in batch_skip else 1.0
         btn(line,"",0,0,480,57,toggle_batch_artist.bind(row.id,cell,summary,confirm),Color.TRANSPARENT)
@@ -999,6 +1023,7 @@ func next_day(n=1):
     var r=model.next_full_day() if n==1 else model.advance(n)
     if overlay=="show":overlay=""
     render()
+    if not S.week.missed.is_empty():r.msg+=" · 有預排未執行，請看行事曆"
     toast(r.msg+("  ·  資金變動 "+cash(S.funds-old) if old!=S.funds else ""))
     save_now()
 
@@ -1643,7 +1668,8 @@ func change_own(i,ids):
 func activities():
     var a=model.person(sel)
     section("培訓與通告","")
-    txt(ui,"依規模占用 1 至 45 天 · 職涯知名度解鎖大型工作",565,109,630,48,19,MUTED,false,RIGHT)
+    btn(ui,"專屬助理",745,110,207,48,open_staff.bind(sel),Q,VIOLET,20)
+    btn(ui,"工作推薦  ›",966,110,238,48,open_suggest,GOLD,INK,20)
     btn(ui,"典禮通告與邀約",1220,110,350,48,go_invitations,Q,MINT,20)
     var p=box(ui,27,179,412,606,P,21,LINE)
     choose_own(p,18,18,374)
@@ -1711,11 +1737,7 @@ func activities():
     btn(p,"自主製作  ›",834,221,259,92,go_projects.bind(career_id),Q,GOLD,20)
 
 func unused_jobs(role,t,past):
-    var options=Catalog.options(role,t)
-    var unused=[]
-    for i in options.size():
-        if not past.any(func(w):return str(w.title).contains(options[i].title)):unused.append(i)
-    return unused
+    return Rec.options(model,model.person(sel),role,t,past)
 
 func open_job_detail(t):
     detail_tier=t
@@ -2087,7 +2109,7 @@ func modal():
             agree=exp_disband
             confirm_text="確認解散"
         "guide":
-            var items=[["公司","公司供練習與休息。點小人查看檔案。"],["簽約","市場新人支付簽約金即可加入，旗下最多 24 人。"],["合作","選擇我方搭檔。每次合作加 25 默契，隔天對方休息。"],["挖角","可設定簽約金與年限提出轉會。默契與聲望會影響接受機率。"],["現場","通告可能跨日，完成後結算。可觀看現場。"],["排程","今日排程可直接練習、休息，全部功能可組團與宣傳。"]]
+            var items=[["公司","公司供練習與休息。點小人查看檔案。"],["簽約","市場新人支付簽約金即可加入，旗下最多 24 人。"],["合作","選擇我方搭檔。每次合作加 25 默契，隔天對方休息。"],["挖角","可設定簽約金與年限提出轉會。默契與聲望會影響接受機率。"],["現場","通告可能跨日，完成後結算。可觀看現場。"],["排程","點日期預排七天。週計畫優先於委託訓練與助理。"]]
             for i in items.size():
                 txt(p,items[i][0],34,126+61*i,90,45,20,GOLD,true)
                 txt(p,items[i][1],132,126+61*i,608,45,19,TEXT)
@@ -2100,8 +2122,8 @@ func modal():
             btn(p,"讀取備份",395,297,340,63,read_data,Q,TEXT)
             btn(p,"音樂與音效    "+("開" if S.sound else "關"),32,385,340,63,toggle_sound,Q,MINT)
             btn(p,"開始新遊戲",395,385,340,63,ask_reset,Q,ROSE)
-            txt(p,"可讀取 v0.2 至 v0.5 備份。舊版演員作品會歸入電影。",33,475,702,52,18,MUTED)
-            txt(p,"STARMAKER    /    0.8.22     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
+            txt(p,"排程、助理設定與常用功能會一併存入備份。",33,475,702,52,18,MUTED)
+            txt(p,"STARMAKER    /    0.8.23     ·     Godot Engine    /    Noto Sans CJK",33,533,700,33,16,MUTED)
             return
         "advance":
             message="推進至第 %d 天。期間工作會依時段結算，遇到事件時暫停。每週支出約 %s。"%[S.day+1,cash(model.weekly())]
@@ -2223,6 +2245,7 @@ func import_now():
 func _unhandled_key_input(event):
     if event.is_action_pressed("ui_cancel"):
         if overlay in ["save","guide","sign","reset","construct","advance","import"]:close_popup()
+        elif overlay=="slot":show_week()
         elif overlay=="digest":digest_close()
         elif overlay=="menu":menu_close()
         elif overlay=="delegate":delegate_back()
@@ -4505,3 +4528,311 @@ func replay_view():
     if replay_row.has("merch"):
         txt(panel,"周邊收入 "+cash(replay_row.merch.revenue)+" · 淨利 "+cash(replay_row.merch.net),25,568,460,28,16,MINT)
 
+
+const Week=preload("res://scripts/week.gd")
+const Rec=preload("res://scripts/recommendations.gd")
+var week_page=0
+var week_id=""
+var week_day=0
+var week_role=0
+var week_bulk=false
+
+func open_week():
+    week_page=0
+    show_week()
+
+func show_week():
+    overlay="week"
+    render()
+
+func week_turn(d):
+    week_page+=d
+    render()
+
+func week_dialog():
+    var p=desk_modal(1510,806)
+    var people=model.own()
+    var pages=maxi(1,ceili(people.size()/7.0))
+    week_page=clampi(week_page,0,pages-1)
+    txt(p,"七日行事曆",32,17,270,55,31,GOLD,true)
+    txt(p,S.founder.company+"  ·  第 %d 年  /  今天是第 %d 天"%[S.seasons.year,S.day],321,22,630,48,20,MUTED)
+    if pages>1:
+        btn(p,"‹",1034,23,57,45,week_turn.bind(-1) if week_page>0 else Callable(),Q,TEXT)
+        txt(p,"%d / %d"%[week_page+1,pages],1097,22,97,45,18,TEXT,true,CENTER)
+        btn(p,"›",1199,23,57,45,week_turn.bind(1) if week_page+1<pages else Callable(),Q,TEXT)
+    btn(p,"完成",1305,20,174,52,back,GOLD,INK)
+    txt(p,"點空格預排，點已排項目修改。訓練每次 $6,000，當天才扣款。跨日通告會保留整段檔期。",33,77,1445,43,20,MUTED)
+    txt(p,"藝人  /  今日疲勞",37,131,230,47,19,TEXT,true)
+    var total=0
+    for i in 7:
+        var d=int(S.day)+1+i
+        txt(p,"第 %d 天"%d,281+i*172,131,164,47,20,GOLD if i==0 else TEXT,true,CENTER)
+        for code in S.week.days.get(str(d),{}).values():
+            if code in range(8):total+=6000
+    for j in mini(7,people.size()-week_page*7):
+        var a=people[week_page*7+j]
+        var y=184+j*70
+        image_at(p,portrait(a),32,y+5,49,49)
+        txt(p,model.label(a),93,y,176,33,19,TEXT,true)
+        txt(p,"疲勞 %d"%a.fatigue+(" · 助理" if S.week.staff.has(a.id) else ""),93,y+31,179,29,16,ROSE if a.fatigue>=65 else MUTED)
+        for i in 7:
+            var d=int(S.day)+1+i
+            var code=Week.slot(model,a.id,d)
+            var locked=Week.fixed(model,a.id,d)
+            var lo=(d-1)*3
+            if Week.conflict(model,a.id,lo,lo+3,d):locked="跨日通告"
+            if a.has("deal") and d>=a.deal.end and code==Week.CLEAR:locked="合約到期"
+            var word=Week.title(model,code) if code!=Week.CLEAR else ("＋" if locked=="" else locked)
+            var col=GOLD if code>=8 else (MINT if code==Week.REST else (VIOLET if code>=0 else MUTED))
+            var edit=locked=="" or code!=Week.CLEAR
+            var b=btn(p,word,281+i*172,y,164,60,open_slot.bind(a.id,d) if edit else Callable(),Q if code==Week.CLEAR else Color("3e3458"),col,17 if word.length()>7 else 19)
+            b.tooltip_text=model.label(a)+" · "+word
+    box(p,31,678,1445,2,LINE,0)
+    txt(p,"預計訓練費  "+cash(total),35,696,403,48,23,GOLD,true)
+    var note="預排優先於委託和助理。保留空檔可暫停一天自動安排。"
+    if not S.week.missed.is_empty():note=S.week.missed[0]+"  ·  詳見公司日誌"
+    txt(p,note,34,745,1152,40,18,MUTED if S.week.missed.is_empty() else ROSE)
+    btn(p,"公司日誌",1251,713,227,58,navigate.bind("logs"),Q,MINT,19)
+
+func open_slot(id,d):
+    week_id=id
+    week_day=d
+    var old=Week.slot(model,id,d)
+    week_role=Week.role(old) if old>=8 else int(model.person(id).role)
+    week_bulk=false
+    overlay="slot"
+    render()
+
+func slot_role(i):
+    week_role=i
+    render()
+
+func toggle_fill():
+    week_bulk=not week_bulk
+    render()
+
+func save_slot(code):
+    var r=Week.set_slot(model,week_id,week_day,code)
+    if not r.ok:toast(r.msg);return
+    var count=1
+    if week_bulk and code!=Week.CLEAR:
+        for d in range(week_day+1,int(S.day)+8):
+            if Week.slot(model,week_id,d)==Week.CLEAR and Week.set_slot(model,week_id,d,code).ok:count+=1
+    save_now()
+    show_week()
+    toast("已更新 %d 格"%count)
+
+func slot_dialog():
+    var p=desk_modal(1160,708)
+    var a=model.person(week_id)
+    var old=Week.slot(model,week_id,week_day)
+    txt(p,"第 %d 天    /    "%week_day+model.label(a),32,20,652,54,30,GOLD,true)
+    btn(p,"填滿後續空檔  "+("開" if week_bulk else "關"),703,24,264,49,toggle_fill,GOLD if week_bulk else Q,INK if week_bulk else TEXT,19)
+    btn(p,"返回",980,24,148,49,show_week,Q,TEXT)
+    txt(p,"個人訓練  ·  每次 $6,000",34,90,626,41,21,TEXT,true)
+    for i in 8:
+        var ok=a.stats[i]<model.Talent.cap(a,i)
+        btn(p,Model.SKILLS[i]+"   "+str(a.stats[i])+("  已滿" if not ok else ""),32+(i%4)*276,140+(i/4)*64,266,55,save_slot.bind(i) if ok else Callable(),GOLD if old==i else Q,INK if old==i else MINT,19)
+    txt(p,"通告",34,292,138,47,22,TEXT,true)
+    for i in 4:
+        btn(p,Model.ROLES[i],192+i*235,290,227,48,slot_role.bind(i),GOLD if week_role==i else Q,INK if week_role==i else MUTED,19)
+    for t in 7:
+        var code=Week.job(week_role,t)
+        var why=Week.blocked(model,week_id,week_day,code)
+        var caption=Week.title(model,code)+" · %d天"%Week.length(code)
+        var b=btn(p,caption,32+(t%4)*276,360+(t/4)*65,266,56,save_slot.bind(code) if why=="" else Callable(),GOLD if code==old else Q,INK if code==old else TEXT,18)
+        b.tooltip_text=why if why!="" else "當日自動挑選同類未完成作品"
+    txt(p,"通告在當天早上簽約，挑選同類未完成作品。疲勞、資金或條件不符時略過並記入日誌。",35,503,1090,65,18,MUTED,false,LEFT,true)
+    for i in 3:
+        var code=[Week.REST,Week.HOLD,Week.CLEAR][i]
+        btn(p,["安排休息","保留空檔","清除此格"][i],32+i*370,607,356,64,save_slot.bind(code),GOLD if code==old else Q,INK if code==old else [MINT,TEXT,ROSE][i],21)
+
+func open_fast():
+    overlay="fast"
+    render()
+
+func fast_dialog():
+    var p=desk_modal(926,430)
+    txt(p,"推進到下一個重要事件",35,24,707,57,30,GOLD,true)
+    btn(p,"返回",743,27,148,50,back,Q,TEXT)
+    txt(p,"每個時段都會照常結算。遇到隨機事件、作品或通告完成、典禮通知、預排失敗及四年結算等狀況會停下，等你決定。",36,106,852,106,22,TEXT,false,LEFT,true)
+    txt(p,"選擇最遠日期  ·  不會代選事件或自動續跑",35,233,852,46,19,MUTED)
+    for i in 3:
+        var days=[3,7,30][i]
+        btn(p,"最多 %d 天  ›"%days,35+i*289,306,276,77,fast_run.bind(days),GOLD if i==1 else Q,INK if i==1 else MINT,22)
+
+func fast_run(days):
+    overlay=""
+    var r=Week.run_until(model,days)
+    save_now()
+    render()
+    toast(r.msg)
+
+func pin_catalog():
+    var all=[]
+    for group in NAV_GROUPS:all.append_array(group[3])
+    return all
+
+var pin_slot=0
+var pin_draft=[]
+func open_pins():
+    pin_slot=0
+    pin_draft=S.week.shortcuts.duplicate()
+    overlay="pins"
+    render()
+
+func pin_pick(i):
+    pin_slot=i
+    render()
+
+func pin_set(i):
+    var before=pin_draft.find(i)
+    if before>=0:pin_draft[before]=pin_draft[pin_slot]
+    pin_draft[pin_slot]=i
+    pin_slot=(pin_slot+1)%4
+    render()
+
+func pin_default():
+    pin_draft=Week.DEFAULTS.duplicate()
+    render()
+
+func pin_save():
+    S.week.shortcuts=pin_draft.duplicate()
+    save_now()
+    back()
+
+func pins_dialog():
+    var p=desk_modal(1316,756)
+    var all=pin_catalog()
+    txt(p,"自訂常用功能",30,17,436,55,29,GOLD,true)
+    txt(p,"先選位置，再選功能。重複選取會交換位置。",470,20,802,46,19,MUTED)
+    for i in 4:
+        var x=29+i*317
+        var pick=i==pin_slot
+        btn(p,str(i+1)+"   "+all[pin_draft[i]][0],x,89,304,59,pin_pick.bind(i),GOLD if pick else Q,INK if pick else TEXT,21)
+        txt(p,NAV_GROUPS[i][0],x+8,169,294,45,20,NAV_GROUPS[i][2],true)
+        for j in 6:
+            var k=i*6+j
+            btn(p,all[k][0],x,221+j*69,304,57,pin_set.bind(k),Q,GOLD if k in pin_draft else TEXT,19)
+    btn(p,"恢復預設",29,665,305,58,pin_default,Q,VIOLET)
+    btn(p,"取消",665,665,304,58,back,Q,TEXT)
+    btn(p,"儲存",980,665,304,58,pin_save,GOLD,INK)
+
+var staff_id=""
+var staff_rule={}
+var rec_mode=0
+var rec_role=-1
+var rec_page=0
+
+func open_staff(id=""):
+    if id=="":id=sel if model.person(sel).get("kind") == 3 else model.own()[0].id
+    staff_id=id
+    staff_rule=S.week.staff.get(id,{"role":int(model.person(id).role),"mode":0,"limit":3}).duplicate()
+    overlay="agent"
+    render()
+
+func staff_pick(i):
+    open_staff(model.own()[i].id)
+
+func staff_edit(key,value):
+    if key=="role":staff_rule["tier"]=-1
+    staff_rule[key]=value
+    render()
+
+func staff_save(enabled):
+    if enabled:S.week.staff[staff_id]=staff_rule.duplicate()
+    else:S.week.staff.erase(staff_id)
+    save_now()
+    back()
+    toast("已儲存，從明早開始安排" if enabled else "已停用助理，保留已簽通告")
+
+func staff_tier(i):
+    staff_edit("tier",i-1)
+
+func agent_dialog():
+    var p=desk_modal(1070,705)
+    var a=model.person(staff_id)
+    var active=S.week.staff.has(staff_id)
+    var ids=model.own().map(func(person):return person.id)
+    var names=model.own().map(func(person):return model.label(person)+("  ·  已啟用" if S.week.staff.has(person.id) else ""))
+    txt(p,"專屬助理",31,21,336,57,31,GOLD,true)
+    txt(p,"%d 人已啟用"%S.week.staff.size(),340,23,457,49,19,MINT)
+    btn(p,"返回",881,27,156,49,back,Q,TEXT)
+    image_at(p,portrait(a),33,103,105,105)
+    select_field(p,names,ids.find(staff_id),158,101,500,51,staff_pick)
+    txt(p,Model.ROLES[a.role]+"   ·   疲勞 %d"%a.fatigue+"   ·   "+Schedule.activity(model,a.id).label,161,161,839,44,20,MUTED)
+    for i in 3:
+        var choices=[Model.ROLES,Rec.MODES,Week.LIMITS][i]
+        var key=["role","mode","limit"][i]
+        var y=241+i*81
+        txt(p,["只接此類","優先目標","單次最長"][i],34,y,138,56,20,TEXT,true)
+        var w=855/choices.size()
+        for j in choices.size():
+            var value=choices[j] if i==2 else j
+            var on=staff_rule[key]==value
+            btn(p,str(choices[j])+(" 天" if i==2 else ""),181+j*w,y,w-9,56,staff_edit.bind(key,value),GOLD if on else Q,INK if on else TEXT,19)
+    var tier=int(staff_rule.get("tier",-1))
+    var names_by_tier=["不限通告類型"]
+    for t in 7:names_by_tier.append(Jobs.NAMES[staff_rule.role][t]+"  ·  %d 天"%Jobs.DAYS[staff_rule.role][t])
+    select_field(p,names_by_tier,tier+1,680,101,351,51,staff_tier)
+    var conflict=tier>=0 and Jobs.DAYS[staff_rule.role][tier]>staff_rule.limit
+    var trainee=S.meta.trainees.has(a.id)
+    var message="每日早上自動簽下符合設定的個人通告，疲勞達 65 則休息。優先保留週計畫、委託訓練與製作企劃。沒有合適通告就留空。"
+    if conflict:message="指定的通告超過單次最長天數，請調整檔期上限或通告類型。"
+    if trainee:message="練習生出道後才可以請助理接案，目前可以安排訓練。"
+    txt(p,message,35,491,1003,94,20,MUTED,false,LEFT,true)
+    btn(p,"停用助理" if active else "尚未啟用",31,605,315,65,staff_save.bind(false) if active else Callable(),Q,ROSE)
+    btn(p,"儲存設定" if active else "啟用自動接案",360,605,674,65,staff_save.bind(true) if not trainee and not conflict else Callable(),GOLD,INK,22)
+
+func open_suggest():
+    rec_page=0
+    rec_role=-1
+    rec_mode=0
+    overlay="suggest"
+    render()
+
+func rec_change(k,i):
+    if k==0:rec_mode=i
+    elif k==1:rec_role=i-1
+    rec_page=rec_page+i if k==2 else 0
+    render()
+
+func rec_pick(row):
+    career_id=row.role
+    detail_tier=row.tier
+    job_options=unused_jobs(career_id,detail_tier,Archive.for_person(model,sel))
+    if not row.index in job_options:toast("企劃已變更");return
+    project_index=job_options.find(row.index)
+    overlay="job_detail"
+    render()
+
+func suggest_dialog():
+    var p=desk_modal(1320,746)
+    var a=model.person(sel)
+    var rows=Rec.ranked(model,a,rec_mode,rec_role)
+    var pages=maxi(1,ceili(rows.size()/5.0))
+    rec_page=clampi(rec_page,0,pages-1)
+    txt(p,"工作推薦  /  "+model.label(a),32,19,860,57,30,GOLD,true)
+    btn(p,"返回",1130,23,155,48,back,Q,TEXT)
+    for i in 3:
+        btn(p,Rec.MODES[i],34+i*222,90,210,56,rec_change.bind(0,i),GOLD if rec_mode==i else Q,INK if rec_mode==i else TEXT,20)
+    select_field(p,["全部職涯"]+Model.ROLES,rec_role+1,715,91,273,55,rec_change.bind(1))
+    btn(p,"‹",1020,92,64,51,rec_change.bind(2,-1) if rec_page>0 else Callable(),Q,GOLD)
+    txt(p,"%d / %d"%[rec_page+1,pages],1089,92,128,51,20,TEXT,true,CENTER)
+    btn(p,"›",1220,92,65,51,rec_change.bind(2,1) if rec_page+1<pages else Callable(),Q,GOLD)
+    var hints=["依整份合約的預估簽約金與分潤排序，實際收益視表現而定，未含周邊。","依單次完工可獲得的各項能力經驗總和排序，扣除已達天賦上限的部分。","依預估評分、可參選獎項數和距離截稿日排序。列出最近一項，不保證入圍。"]
+    txt(p,hints[rec_mode],35,156,1243,46,18,MUTED)
+    if rows.is_empty():
+        var why=model.reason(a,"job")
+        txt(p,why if why!="" else "目前沒有符合條件的通告，試試切換職涯或目標",40,330,1240,64,24,GOLD,true,CENTER)
+    for i in mini(5,rows.size()-rec_page*5):
+        var row=rows[rec_page*5+i]
+        var line=box(p,33,213+i*92,1251,84,Q,13)
+        txt(line,row.name,15,5,510,40,20,TEXT,true)
+        txt(line,Model.ROLES[row.role]+"  ·  "+Jobs.NAMES[row.role][row.tier]+"  ·  %d 天"%row.days,15,43,506,33,17,MUTED)
+        txt(line,"約 "+cash(row.money),540,5,264,38,19,GOLD,true)
+        txt(line,"經驗共 +%d%%"%row.xp,540,42,254,33,17,MINT)
+        txt(line,"預估 %d 分"%row.score,789,6,249,36,18,TEXT)
+        txt(line,"無適用獎項" if row.award=="" else row.award,789,41,298,33,16,VIOLET)
+        btn(line,"看合約  ›",1084,15,153,54,rec_pick.bind(row),P,MINT,19)
+    txt(p,"每種通告推薦一件可簽作品。開啟合約後可更換作品，確認簽約才會占用檔期。",34,679,1250,42,18,MUTED)

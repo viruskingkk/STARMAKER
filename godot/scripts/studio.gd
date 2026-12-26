@@ -32,6 +32,7 @@ const Projects=preload("res://scripts/projects.gd")
 const Archive=preload("res://scripts/career_archive.gd")
 const Contracts=preload("res://scripts/contracts.gd")
 const Press=preload("res://scripts/press.gd")
+const Week=preload("res://scripts/week.gd")
 const Delegation=preload("res://scripts/delegation.gd")
 var settling=false
 var preview_queue=[]
@@ -67,6 +68,7 @@ func enrich(p):
 func reset():
     preview_queue.clear()
     s = {"fan_stats":[],"press":[],"delegations":{},"v":8,"finance":Finance.fresh(),"archive":[],"showbiz":Showbiz.fresh(),"scouting":Scout.fresh(),"founder":{"id":"","name":"","company":"星途經紀公司","mode":""},"awards":Awards.fresh(),"clock":Schedule.fresh(),"projects":[],"biz":Business.fresh(),"meta":Production.fresh(),"day":1,"funds":1500000,"rep":0,"rooms":[1,1,1,0,0,0],"people":{},"log":[],"balance":[],"serial":1,"done":[],"deals":0,"scouts":0,"sound":true,"seed":3536}
+    s["week"]=Week.fresh()
     s["seasons"]=Seasons.fresh()
     for src in catalog.artists:
         var a = src.duplicate(true)
@@ -713,7 +715,8 @@ func restore_data(raw):
                     if a.get(field) is Array and a[field].size()==7:a[field].append(0)
             if a is Dictionary and not a.has("grades") and a.get("stats") is Array and a.stats.size()==8:
                 Talent.initialize(a)
-    if x.get("v",0)!=8 or not valid3(x): return false
+    if not x.has("week"):x["week"]=Week.fresh()
+    if x.get("v",0)!=8 or not valid3(x) or not Week.valid(self,x): return false
     Awards.normalize(x.awards)
     # Older saves did not retain track IDs or the origin of pre-contract credits.
     for row in x.archive:

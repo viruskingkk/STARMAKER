@@ -29,6 +29,7 @@ static func reason(g,o):
     for id in o.members:
         var a=g.person(id)
         if a.is_empty() or a.kind!=3:return "參與者已離開公司"
+        if g.Week.conflict(g,id,tick,tick+3):return "與週計畫重疊"
         if g.Schedule.occupied(g,id) or g.Showbiz.conflict(g,id,tick,tick+3):return "藝人已有排程"
     return ""
 static func book(g,index):

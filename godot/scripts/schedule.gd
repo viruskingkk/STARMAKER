@@ -97,6 +97,7 @@ static func add(g,members,role,tier,partner="",group="",project=-1):
     var length=duration(role,tier,group)
     for id in members:
         if Showbiz.conflict(g,id,int(g.s.clock.tick),int(g.s.clock.tick)+length):return g.fail("工作與已預約典禮衝突")
+        if g.Week.conflict(g,id,int(g.s.clock.tick),int(g.s.clock.tick)+length):return g.fail("與週計畫重疊")
         if reserved(g,id):return g.fail("藝人已有工作排程")
     if partner!="" and Showbiz.conflict(g,partner,int(g.s.clock.tick),int(g.s.clock.tick)+length):return g.fail("合作對象典禮檔期衝突")
     if partner!="" and reserved(g,partner):return g.fail("合作對象已有工作排程")
@@ -137,6 +138,7 @@ static func step(g):
     if not g.s.meta.pending.is_empty():return g.fail("請先處理隨機事件")
     g.s.clock.tick+=1
     if g.s.clock.tick%3==0:
+        g.Week.remember(g)
         g.advance_day()
     var training_left=[]
     var training_done=[]
@@ -182,7 +184,7 @@ static func step(g):
             g.s.clock.history.push_front({"job":j,"result":r,"day":g.s.day})
     Projects.tick(g)
     g.Press.tick(g)
-    if g.s.clock.tick%3==0:g.Delegation.run(g)
+    if g.s.clock.tick%3==0:g.Week.morning(g)
     g.Production.event_shift(g)
     g.Fans.snapshot(g)
     while g.s.clock.history.size()>40:g.s.clock.history.pop_back()

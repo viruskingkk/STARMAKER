@@ -46,6 +46,7 @@ static func book(g,kind,solo,group_index=-1,host=""):
         var a=g.person(id)
         var why=g.reason(a,"job")
         if why!="":return g.fail(g.label(a)+" · "+why)
+        if g.Week.conflict(g,id,tick,tick+SHIFTS[kind]):return g.fail("與週計畫重疊")
         if g.Showbiz.conflict(g,id,tick,tick+SHIFTS[kind]):return g.fail("與典禮檔期衝突")
     if g.s.funds<COST[kind]:return g.fail("活動預算不足")
     var jid=int(g.s.clock.serial)

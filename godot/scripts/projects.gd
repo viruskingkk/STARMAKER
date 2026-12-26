@@ -373,6 +373,8 @@ static func assign(g,id,i,helper=""):
     var fee=0 if who==p.owner or who in members else 6000+int(a.stats[d[1]])*160
     if g.s.funds<fee:return g.fail("合作費不足")
     var duration=int(d[2])*(2 if (who==p.owner or who in members) and not d[4] else 1)
+    for artist_id in (members if group_recording else [who]):
+        if g.Week.conflict(g,artist_id,int(g.s.clock.tick),int(g.s.clock.tick)+duration):return g.fail("與週計畫重疊")
     var t=p.steps[i]
     t.state="running"
     t.who=who
